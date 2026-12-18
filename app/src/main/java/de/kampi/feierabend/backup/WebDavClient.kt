@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.backup
 
+import de.kampi.feierabend.Graph
+import de.kampi.feierabend.R
 import okhttp3.Credentials
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -59,9 +61,9 @@ class WebDavClient(
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful && resp.code !in okCodes) {
                 val msg = when (resp.code) {
-                    401 -> "Anmeldung fehlgeschlagen (401) – Benutzername/Passwort prüfen"
-                    403 -> "Zugriff verweigert (403)"
-                    404 -> "Pfad nicht gefunden (404) – URL prüfen"
+                    401 -> Graph.texts.get(R.string.webdav_401)
+                    403 -> Graph.texts.get(R.string.webdav_403)
+                    404 -> Graph.texts.get(R.string.webdav_404)
                     else -> "HTTP ${resp.code} ${resp.message}"
                 }
                 throw WebDavException(msg, resp.code)
@@ -91,7 +93,7 @@ class WebDavClient(
 
     fun get(path: String): ByteArray =
         client.newCall(request(resolve(path)).get().build()).execute().use { resp ->
-            if (!resp.isSuccessful) throw WebDavException("Download fehlgeschlagen: HTTP ${resp.code}", resp.code)
+            if (!resp.isSuccessful) throw WebDavException(Graph.texts.get(R.string.webdav_download_failed, resp.code), resp.code)
             resp.body?.bytes() ?: ByteArray(0)
         }
 

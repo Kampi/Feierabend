@@ -166,4 +166,59 @@ class TimeCalculatorTest {
         // Empty days between the flex day and tracking start stay neutral
         assertEquals(-480 - 300, c.balance(LocalDate.of(2026, 12, 18), emptyList(), emptyList(), abs, farFuture))
     }
+
+    @Test
+    fun newEmployerIgnoresEarlierEntriesAndGivesProRataVacation() {
+        val c = TimeCalculator(settings.copy(
+            trackingStart = LocalDate.of(2024, 1, 1),
+            employers = listOf(Employer("Alt GmbH", LocalDate.of(2009, 1, 1)), Employer("Neu GmbH", LocalDate.of(2026, 9, 1))),
+            vacationCarryOverDays = 5.0,
+        ), zone)
+        val old = LocalDate.of(2026, 8, 3) // at the old employer
+        val abs = listOf(
+            Absence(1, old.toEpochDay(), AbsenceType.FLEX_DAY),
+            Absence(2, LocalDate.of(2026, 8, 4).toEpochDay(), AbsenceType.VACATION),
+            Absence(3, LocalDate.of(2026, 9, 2).toEpochDay(), AbsenceType.VACATION),
+        )
+        val work = listOf(WorkInterval(1, old.toEpochDay(), at(old, 7), at(old, 18)))
+        // Only September counts: 1 vacation day credits its target, nothing else is booked
+        val septemberTarget = c.summarize(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30), emptyList(), emptyList(), abs, farFuture)
+            .sumOf { it.balanceMinutes }
+        assertEquals(septemberTarget, c.balance(LocalDate.of(2026, 9, 30), work, emptyList(), abs, farFuture))
+        val v = c.vacationAccount(2026, abs, LocalDate.of(2026, 12, 18))
+        assertEquals(10.0, v.entitlement, 0.0) // 4/12 of 30
+        assertEquals(1.0, v.taken, 0.0) // the August day belongs to the old employer
+        // Starting mid-month: that month does not count
+        val mid = TimeCalculator(settings.copy(employers = listOf(Employer("Neu GmbH", LocalDate.of(2026, 9, 15)))), zone)
+        assertEquals(7.5, mid.vacationAccount(2026, emptyList(), LocalDate.of(2026, 12, 18)).entitlement, 0.0)
+        // The following year has the full entitlement
+        assertEquals(30.0, c.vacationAccount(2027, abs, LocalDate.of(2027, 1, 5)).entitlement, 0.0)
+        assertEquals("Alt GmbH", c.let { settings.copy(employers = listOf(Employer("Alt GmbH", LocalDate.of(2009, 1, 1)), Employer("Neu GmbH", LocalDate.of(2026, 9, 1)))) }.employerOn(LocalDate.of(2026, 8, 31))?.name)
+        // An employer that started before tracking began changes nothing
+        val longTime = TimeCalculator(settings.copy(employers = listOf(Employer("Alt GmbH", LocalDate.of(2009, 1, 1)))), zone)
+        assertEquals(30.0, longTime.vacationAccount(2026, emptyList(), LocalDate.of(2026, 12, 18)).entitlement, 0.0)
+    }
+
+    @Test
+    fun balanceAboveTheLimitIsCutAtMonthEnd() {
+        val nov30 = LocalDate.of(2026, 11, 30) // Monday, 8 h target
+        val s = settings.copy(
+            dailyTargetMinutes = WorkSettings.workweek(480),
+            trackingStart = nov30,
+            employers = listOf(Employer("Neu GmbH", nov30)),
+            initialBalanceMinutes = 950,
+            flexUpperLimitMinutes = 960,
+            capAtUpperLimit = true,
+            autoBreakMode = AutoBreakMode.OFF,
+        )
+        val c = TimeCalculator(s, zone)
+        val work = listOf(WorkInterval(1, nov30.toEpochDay(), at(nov30, 7), at(nov30, 16))) // 9 h → +1:00
+        // 15:50 + 1:00 = 16:50 → 0:50 above the limit are cut at the end of November
+        assertEquals(50, c.cappedMinutes(java.time.YearMonth.of(2026, 11), work, emptyList(), emptyList(), farFuture))
+        assertEquals(960, c.balance(nov30, work, emptyList(), emptyList(), farFuture))
+        // December continues from 16:00 (Tuesday without work: −8:00)
+        assertEquals(960 - 480, c.balance(LocalDate.of(2026, 12, 1), work, emptyList(), emptyList(), farFuture))
+        // Without the switch nothing is cut
+        assertEquals(1010, TimeCalculator(s.copy(capAtUpperLimit = false), zone).balance(nov30, work, emptyList(), emptyList(), farFuture))
+    }
 }

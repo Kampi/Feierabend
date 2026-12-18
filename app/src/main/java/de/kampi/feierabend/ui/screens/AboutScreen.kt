@@ -11,6 +11,7 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,7 @@ private val LIBRARIES = listOf(
     "AndroidX (Compose, Room, WorkManager, Glance, DataStore …)" to "Apache 2.0",
     "Kotlin & kotlinx.serialization" to "Apache 2.0",
     "OkHttp" to "Apache 2.0",
-    "Material Icons (Icons & App-Icon)" to "Apache 2.0",
+    "Material Icons (icons & app icon)" to "Apache 2.0",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,47 +70,43 @@ fun AboutScreen(onBack: () -> Unit, openLicense: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Über Feierabend") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text(stringResource(R.string.about_title)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionCard {
-                Text("Feierabend", style = MaterialTheme.typography.headlineSmall)
-                Text("Zeiterfassung & Gleitzeit · Version $version", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.about_subtitle, version), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "Deine Stempeluhr für Kommen, Pause und Gehen – mit Gleitzeitkonto, Urlaub und Feiertagen. " +
-                        "Ohne Werbung, ohne Tracking, ohne Konto. Deine Daten bleiben auf deinem Handy " +
-                        "oder auf deinem eigenen WebDAV-Server.",
+                    stringResource(R.string.about_text),
                 )
                 Text("© 2026 Daniel Kampert", style = MaterialTheme.typography.bodySmall)
             }
 
-            SectionCard("Quellcode") {
-                Text("Feierabend ist Open Source. Den Code, alle Versionen und den Changelog findest du auf GitHub.")
-                LinkRow(Icons.Outlined.Code, "Projekt auf GitHub", REPO_URL.removePrefix("https://")) {
+            SectionCard(stringResource(R.string.about_source)) {
+                Text(stringResource(R.string.about_source_text))
+                LinkRow(Icons.Outlined.Code, stringResource(R.string.about_github), REPO_URL.removePrefix("https://")) {
                     uri.openUri(REPO_URL)
                 }
-                LinkRow(Icons.Outlined.BugReport, "Fehler melden oder Idee vorschlagen", "GitHub Issues") {
+                LinkRow(Icons.Outlined.BugReport, stringResource(R.string.about_issues), "GitHub Issues") {
                     uri.openUri("$REPO_URL/issues")
                 }
-                LinkRow(Icons.Outlined.FavoriteBorder, "Projekt unterstützen", "GitHub Sponsors") {
+                LinkRow(Icons.Outlined.FavoriteBorder, stringResource(R.string.about_sponsor), "GitHub Sponsors") {
                     uri.openUri("https://github.com/sponsors/Kampi")
                 }
             }
 
-            SectionCard("Lizenz") {
+            SectionCard(stringResource(R.string.about_license)) {
                 Text(
-                    "Feierabend ist freie Software unter der GNU General Public License, Version 3 oder später. " +
-                        "Du darfst die App nutzen, weitergeben und verändern. Wenn du eine veränderte Version " +
-                        "weitergibst, muss sie ebenfalls unter der GPL stehen. Die App kommt ohne jede Garantie.",
+                    stringResource(R.string.about_license_text),
                 )
-                LinkRow(Icons.Outlined.Gavel, "Lizenztext lesen", "GNU GPL v3", external = false, onClick = openLicense)
+                LinkRow(Icons.Outlined.Gavel, stringResource(R.string.about_read_license), "GNU GPL v3", external = false, onClick = openLicense)
             }
 
-            SectionCard("Verwendete Bibliotheken") {
+            SectionCard(stringResource(R.string.about_libraries)) {
                 LIBRARIES.forEachIndexed { i, (name, license) ->
                     if (i > 0) HorizontalDivider()
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -135,7 +132,7 @@ private fun LinkRow(icon: ImageVector, title: String, subtitle: String, external
         }
         Icon(
             if (external) Icons.AutoMirrored.Filled.OpenInNew else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = if (external) "Öffnet im Browser" else null,
+            contentDescription = if (external) stringResource(R.string.about_opens_browser) else null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -150,8 +147,8 @@ fun LicenseScreen(onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Lizenz") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text(stringResource(R.string.about_license)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         SelectionContainer {
             Text(

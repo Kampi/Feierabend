@@ -17,6 +17,7 @@ import de.kampi.feierabend.domain.AbsenceType
 import de.kampi.feierabend.domain.AutoBreakMode
 import de.kampi.feierabend.domain.TimeCalculator
 import de.kampi.feierabend.domain.WorkSettings
+import de.kampi.feierabend.XmlTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,11 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 
 class MonthReportTest {
+    init {
+        // Dates and weekdays follow the device language; the expectations below are German
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+    }
+
     private val zone = ZoneOffset.UTC
     private val month = YearMonth.of(2026, 3)
     private val calc = TimeCalculator(
@@ -45,6 +51,7 @@ class MonthReportTest {
             at(month.atEndOfMonth(), 23),
         ),
         balanceAtEnd = -600,
+        texts = XmlTexts("de"),
         zone = zone,
     )
 

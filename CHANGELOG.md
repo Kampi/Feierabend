@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+**Added:**
+
+- English translation; the app follows the phone's language
+- Employers with their first day: at a new employer the flextime balance and vacation start over, with pro-rata vacation in the first year
+- Option to cut off flextime above the upper limit at the end of each month
+- Separate target time for each weekday (part time)
+- Widget time keeps running every minute while clocked in
+- Screenshots in the README and in the F-Droid metadata
+
+**Changed:**
+
+- Vacation on Christmas Eve and New Year's Eve always covers the remaining half day
+- Clearer wording for reminders
+
 ## [0.1.3] - 2026-12-18
 
 **Changed:**

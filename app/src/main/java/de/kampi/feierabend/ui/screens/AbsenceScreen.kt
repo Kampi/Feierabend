@@ -11,6 +11,9 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
+import de.kampi.feierabend.ui.formatDate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,45 +101,44 @@ fun AbsenceScreen(vm: AppViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    IconButton(onClick = { year-- }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Vorjahr") }
+                    IconButton(onClick = { year-- }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_year)) }
                     Text("$year", style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = { year++ }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Folgejahr") }
+                    IconButton(onClick = { year++ }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_year)) }
                 }
             }
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionCard("Urlaubskonto $year") {
-                        LabelValue("Anspruch", formatDays(account.entitlement))
-                        LabelValue("Rest aus dem Vorjahr", formatDays(account.carryOver))
-                        LabelValue("Genommen", formatDays(account.taken))
-                        LabelValue("Geplant", formatDays(account.planned))
+                    SectionCard(stringResource(R.string.vacation_account_year, year)) {
+                        LabelValue(stringResource(R.string.vacation_entitlement), formatDays(account.entitlement))
+                        LabelValue(stringResource(R.string.vacation_carry_over), formatDays(account.carryOver))
+                        LabelValue(stringResource(R.string.vacation_taken), formatDays(account.taken))
+                        LabelValue(stringResource(R.string.vacation_planned), formatDays(account.planned))
                         HorizontalDivider()
-                        LabelValue("Noch übrig", formatDays(account.remaining))
+                        LabelValue(stringResource(R.string.vacation_remaining), formatDays(account.remaining))
                     }
-                    SectionCard("Tage $year") {
+                    SectionCard(stringResource(R.string.days_in_year, year)) {
                         AbsenceType.entries.forEach { t ->
-                            LabelValue(t.label, formatDays(countByType[t] ?: 0.0))
+                            LabelValue(stringResource(t.label), formatDays(countByType[t] ?: 0.0))
                         }
                     }
-                    Text("Einträge", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.entries), style = MaterialTheme.typography.titleMedium)
                 }
             }
             if (groups.isEmpty()) {
-                item { Text("Keine Abwesenheiten in $year", Modifier.padding(16.dp)) }
+                item { Text(stringResource(R.string.no_absences_in_year, year), Modifier.padding(16.dp)) }
             }
             items(groups, key = { it.entries.first().id }) { g ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(g.type.label + if (g.fraction < 1.0) " (½)" else "", style = MaterialTheme.typography.bodyLarge)
-                        val range = if (g.from == g.to) formatShortDate(g.from) + g.from.year
-                        else "${formatShortDate(g.from)} – ${formatShortDate(g.to)}${g.to.year}"
+                        Text(stringResource(g.type.label) + if (g.fraction < 1.0) " (½)" else "", style = MaterialTheme.typography.bodyLarge)
+                        val range = if (g.from == g.to) formatDate(g.from) else "${formatDate(g.from)} – ${formatDate(g.to)}"
                         Text(
-                            "$range · ${formatDays(g.entries.sumOf { it.fraction })} Tag(e)" +
+                            "$range · " + stringResource(R.string.days_count, formatDays(g.entries.sumOf { it.fraction })) +
                                 if (g.note.isNotBlank()) " · ${g.note}" else "",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    IconButton(onClick = { confirmDelete = g }) { Icon(Icons.Filled.Delete, "Löschen") }
+                    IconButton(onClick = { confirmDelete = g }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
                 }
                 HorizontalDivider()
             }
@@ -145,24 +147,24 @@ fun AbsenceScreen(vm: AppViewModel) {
         ExtendedFloatingActionButton(
             onClick = { showDialog = true },
             icon = { Icon(Icons.Filled.Add, null) },
-            text = { Text("Eintragen") },
+            text = { Text(stringResource(R.string.add)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
 
     if (showDialog) {
-        AbsenceDialog(s, initialFrom = s.today, onDismiss = { showDialog = false }) { days, type, fraction, note ->
+        AbsenceDialog(s, initialFrom = s.today, onDismiss = { showDialog = false }) { days, type, note ->
             showDialog = false
-            vm.setAbsences(days, type, fraction, note)
+            vm.setAbsences(days, type, note)
         }
     }
     confirmDelete?.let { g ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Eintrag löschen?") },
-            text = { Text("${g.type.label}, ${g.entries.size} Tag(e) werden gelöscht.") },
-            confirmButton = { TextButton(onClick = { vm.deleteAbsences(g.entries); confirmDelete = null }) { Text("Löschen") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Abbrechen") } },
+            title = { Text(stringResource(R.string.delete_entry_question)) },
+            text = { Text(stringResource(R.string.delete_entry_text, stringResource(g.type.label), g.entries.size)) },
+            confirmButton = { TextButton(onClick = { vm.deleteAbsences(g.entries); confirmDelete = null }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

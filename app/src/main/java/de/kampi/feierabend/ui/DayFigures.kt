@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import de.kampi.feierabend.domain.DaySummary
@@ -29,25 +31,26 @@ fun DayFigures(
     showTarget: Boolean = false,
     balance: Int? = null,
 ) {
-    if (from != null) LabelValue("Kommen", formatTime(from))
-    if (to != null) LabelValue("Gehen", formatTime(to))
-    if (showTarget) LabelValue("Sollzeit", formatHm(d.targetMinutes))
-    LabelValue("Anwesend", formatHm(d.grossMinutes))
-    LabelValue("Pause", breakText(d))
-    LabelValue("Gearbeitet", formatHm(d.netWorkMinutes))
-    if (d.flexDayMinutes > 0) LabelBalance("Gleittag", -d.flexDayMinutes)
-    if (d.absenceCreditMinutes > 0) LabelValue("Gutgeschrieben", formatHm(d.absenceCreditMinutes))
+    if (from != null) LabelValue(stringResource(R.string.clock_in), formatTime(from))
+    if (to != null) LabelValue(stringResource(R.string.clock_out), formatTime(to))
+    if (showTarget) LabelValue(stringResource(R.string.target_time), formatHm(d.targetMinutes))
+    LabelValue(stringResource(R.string.present), formatHm(d.grossMinutes))
+    LabelValue(stringResource(R.string.break_label), breakText(d))
+    LabelValue(stringResource(R.string.worked), formatHm(d.netWorkMinutes))
+    if (d.flexDayMinutes > 0) LabelBalance(stringResource(R.string.absence_flex_day), -d.flexDayMinutes)
+    if (d.absenceCreditMinutes > 0) LabelValue(stringResource(R.string.credited), formatHm(d.absenceCreditMinutes))
     HorizontalDivider()
     LabelBalance(balanceLabel, d.balanceMinutes)
-    if (balance != null) LabelBalance("Gleitzeitkonto", balance, bold = true)
+    if (balance != null) LabelBalance(stringResource(R.string.flex_balance), balance, bold = true)
 }
 
 /** Stamped break, plus what the automatic break adds on top, e.g. "0:15 + 0:15 autom.". */
+@Composable
 fun breakText(d: DaySummary): String {
     val auto = d.effectiveBreakMinutes - d.stampedBreakMinutes
     return when {
         auto <= 0 -> formatHm(d.stampedBreakMinutes)
-        d.stampedBreakMinutes == 0 -> "${formatHm(auto)} (autom.)"
-        else -> "${formatHm(d.stampedBreakMinutes)} + ${formatHm(auto)} autom."
+        d.stampedBreakMinutes == 0 -> stringResource(R.string.break_auto_only, formatHm(auto))
+        else -> stringResource(R.string.break_stamped_plus_auto, formatHm(d.stampedBreakMinutes), formatHm(auto))
     }
 }

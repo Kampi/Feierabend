@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -68,8 +70,8 @@ fun BackupScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Backup & Wiederherstellung") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text(stringResource(R.string.backup_title)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(
@@ -101,81 +103,79 @@ private fun BackupSections(saved: WebDavConfig, vm: AppViewModel) {
     val effective = draft.copy(keepCount = keepText.toIntOrNull() ?: saved.keepCount)
     val dirty = effective != saved || newPassword.isNotEmpty()
 
-    SectionCard("Backup via WebDAV") {
+    SectionCard(stringResource(R.string.backup_webdav)) {
         OutlinedTextField(
             draft.url, { draft = draft.copy(url = it) },
-            label = { Text("WebDAV-URL") },
-            placeholder = { Text("https://cloud.example.org/remote.php/dav/files/benutzer/") },
+            label = { Text(stringResource(R.string.backup_url)) },
+            placeholder = { Text(stringResource(R.string.backup_url_placeholder)) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         )
         if (draft.url.trim().startsWith("http://")) {
             Text(
-                "⚠ Unverschlüsselte Verbindung – Passwort und Daten werden im Klartext übertragen. Nur im eigenen Netz verwenden.",
+                "⚠ " + stringResource(R.string.backup_http_warning),
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             )
         }
-        OutlinedTextField(draft.username, { draft = draft.copy(username = it) }, label = { Text("Benutzername") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(draft.username, { draft = draft.copy(username = it) }, label = { Text(stringResource(R.string.backup_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
             newPassword, { newPassword = it },
-            label = { Text(if (saved.hasPassword) "Neues Passwort (leer = beibehalten)" else "Passwort / App-Passwort") },
-            placeholder = { if (saved.hasPassword) Text("•••••••• gespeichert") },
+            label = { Text(stringResource(if (saved.hasPassword) R.string.backup_new_password else R.string.backup_password)) },
+            placeholder = { if (saved.hasPassword) Text("•••••••• " + stringResource(R.string.backup_password_saved)) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         )
         if (saved.hasPassword) {
-            TextButton(onClick = { vm.saveWebDav(saved, newPassword = "") }) { Text("Gespeichertes Passwort entfernen") }
+            TextButton(onClick = { vm.saveWebDav(saved, newPassword = "") }) { Text(stringResource(R.string.backup_remove_password)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft.folder, { draft = draft.copy(folder = it) }, label = { Text("Ordner") }, singleLine = true, modifier = Modifier.weight(2f))
+            OutlinedTextField(draft.folder, { draft = draft.copy(folder = it) }, label = { Text(stringResource(R.string.backup_folder)) }, singleLine = true, modifier = Modifier.weight(2f))
             OutlinedTextField(
-                keepText, { keepText = it }, label = { Text("Behalten") }, singleLine = true, modifier = Modifier.weight(1f),
+                keepText, { keepText = it }, label = { Text(stringResource(R.string.backup_keep)) }, singleLine = true, modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         }
-        Text("Automatisches Backup", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.backup_automatic), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AutoBackupInterval.entries.forEach { i ->
-                FilterChip(selected = draft.interval == i, onClick = { draft = draft.copy(interval = i) }, label = { Text(i.label) })
+                FilterChip(selected = draft.interval == i, onClick = { draft = draft.copy(interval = i) }, label = { Text(stringResource(i.label)) })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { vm.saveWebDav(effective, newPassword.ifEmpty { null }) },
                 enabled = dirty, modifier = Modifier.weight(1f),
-            ) { Text("Speichern") }
-            OutlinedButton(onClick = { vm.testWebDav(effective, newPassword) }, enabled = effective.isConfigured, modifier = Modifier.weight(1f)) { Text("Testen") }
+            ) { Text(stringResource(R.string.save)) }
+            OutlinedButton(onClick = { vm.testWebDav(effective, newPassword) }, enabled = effective.isConfigured, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.backup_test)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = vm::backupNow, enabled = saved.isConfigured && !dirty, modifier = Modifier.weight(1f)) { Text("Jetzt sichern") }
+            OutlinedButton(onClick = vm::backupNow, enabled = saved.isConfigured && !dirty, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.backup_now)) }
             OutlinedButton(
                 onClick = { vm.listBackups { backups = it } },
                 enabled = saved.isConfigured && !dirty,
                 modifier = Modifier.weight(1f),
-            ) { Text("Wiederherstellen") }
+            ) { Text(stringResource(R.string.backup_restore)) }
         }
         Text(
-            "Das Passwort wird mit einem Schlüssel aus dem Android-Keystore verschlüsselt gespeichert, " +
-                "nie angezeigt und ist nicht Teil der Sicherung. " +
-                "Bei Nextcloud am besten ein App-Passwort verwenden.",
+            stringResource(R.string.backup_password_hint),
             style = MaterialTheme.typography.bodySmall,
         )
     }
 
-    SectionCard("Lokale Sicherung") {
+    SectionCard(stringResource(R.string.backup_local)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { exportLauncher.launch("feierabend-backup.json") }, modifier = Modifier.weight(1f)) { Text("Exportieren") }
-            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.weight(1f)) { Text("Importieren") }
+            OutlinedButton(onClick = { exportLauncher.launch("feierabend-backup.json") }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.backup_export)) }
+            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.backup_import)) }
         }
     }
 
     backups?.let { list ->
         AlertDialog(
             onDismissRequest = { backups = null },
-            title = { Text("Sicherung wählen") },
+            title = { Text(stringResource(R.string.backup_choose)) },
             text = {
-                if (list.isEmpty()) Text("Keine Sicherungen gefunden.")
+                if (list.isEmpty()) Text(stringResource(R.string.backup_none_found))
                 else LazyColumn {
                     items(list) { name ->
                         Text(
@@ -186,14 +186,14 @@ private fun BackupSections(saved: WebDavConfig, vm: AppViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { backups = null }) { Text("Schließen") } },
+            confirmButton = { TextButton(onClick = { backups = null }) { Text(stringResource(R.string.close)) } },
         )
     }
     confirmRestore?.let { name ->
         ConfirmReplaceDialog(name, onDismiss = { confirmRestore = null }) { vm.restore(name); confirmRestore = null }
     }
     confirmImport?.let { uri ->
-        ConfirmReplaceDialog("die gewählte Datei", onDismiss = { confirmImport = null }) { vm.importLocal(uri); confirmImport = null }
+        ConfirmReplaceDialog(stringResource(R.string.backup_chosen_file), onDismiss = { confirmImport = null }) { vm.importLocal(uri); confirmImport = null }
     }
 }
 
@@ -201,10 +201,10 @@ private fun BackupSections(saved: WebDavConfig, vm: AppViewModel) {
 private fun ConfirmReplaceDialog(what: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Daten ersetzen?") },
-        text = { Text("Alle Buchungen, Abwesenheiten und Einstellungen werden durch $what ersetzt. Das kann nicht rückgängig gemacht werden.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Ersetzen") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        title = { Text(stringResource(R.string.backup_replace_title)) },
+        text = { Text(stringResource(R.string.backup_replace_text, what)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_replace)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

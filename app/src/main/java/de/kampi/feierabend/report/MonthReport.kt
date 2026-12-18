@@ -17,7 +17,9 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import de.kampi.feierabend.domain.AbsenceType
 import de.kampi.feierabend.domain.DaySummary
-import de.kampi.feierabend.ui.GERMAN
+import de.kampi.feierabend.R
+import de.kampi.feierabend.Texts
+import de.kampi.feierabend.ui.monthName
 import de.kampi.feierabend.ui.formatDays
 import de.kampi.feierabend.ui.formatHm
 import de.kampi.feierabend.ui.formatShortDate
@@ -28,7 +30,6 @@ import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 
 /** Monthly time sheet (Arbeitszeitnachweis) as CSV or PDF. */
 class MonthReport(
@@ -36,6 +37,9 @@ class MonthReport(
     days: List<DaySummary>,
     /** Flextime balance at the end of the month (or today, for the current month). */
     val balanceAtEnd: Int,
+    private val texts: Texts,
+    /** Employer in this month, printed below the title. */
+    private val employer: String? = null,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
     class Row(
@@ -54,7 +58,7 @@ class MonthReport(
     private val time = DateTimeFormatter.ofPattern("HH:mm")
     private fun clock(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).format(time)
 
-    val title = "Arbeitszeitnachweis ${month.month.getDisplayName(TextStyle.FULL_STANDALONE, GERMAN)} ${month.year}"
+    val title = texts.get(R.string.report_title, monthName(month.month), month.year)
 
     val rows: List<Row> = days.map { d ->
         val stamped = d.grossMinutes > 0
@@ -67,10 +71,10 @@ class MonthReport(
             worked = if (d.creditedMinutes > 0) formatHm(d.creditedMinutes) else "",
             target = if (d.targetMinutes > 0) formatHm(d.targetMinutes) else "",
             balance = if (d.targetMinutes > 0 || d.creditedMinutes > 0) formatSigned(d.balanceMinutes) else "",
-            note = buildList {
-                d.holiday?.let { add(it.name) }
+            note = buildList<String> {
+                d.holiday?.let { add(texts.get(it.name)) }
                 d.absences.forEach { a ->
-                    add(a.type.label + (if (a.fraction < 1.0) " ½" else "") + (if (a.note.isNotBlank()) " (${a.note})" else ""))
+                    add(texts.get(a.type.label) + (if (a.fraction < 1.0) " ½" else "") + (if (a.note.isNotBlank()) " (${a.note})" else ""))
                 }
             }.joinToString(", "),
             isFree = d.targetMinutes == 0 && !stamped,
@@ -79,22 +83,28 @@ class MonthReport(
 
     /** Label → value, shown below the table. */
     val totals: List<Pair<String, String>> = listOf(
-        "Sollzeit" to formatHm(days.sumOf { it.targetMinutes }),
-        "Gearbeitet (mit Urlaub & Co.)" to formatHm(days.sumOf { it.creditedMinutes }),
-        "Saldo im Monat" to formatSigned(days.sumOf { it.balanceMinutes }),
-        "Gleitzeitkonto am Monatsende" to formatSigned(balanceAtEnd),
-        "Urlaubstage" to formatDays(days.sumOf { it.vacationDaysUsed }),
-        "Gleittage" to formatDays(days.sumOf { d -> d.absences.filter { it.type == AbsenceType.FLEX_DAY }.sumOf { it.fraction } }),
+        texts.get(R.string.target_time) to formatHm(days.sumOf { it.targetMinutes }),
+        texts.get(R.string.worked_incl_absences) to formatHm(days.sumOf { it.creditedMinutes }),
+        texts.get(R.string.report_balance_month) to formatSigned(days.sumOf { it.balanceMinutes }),
+        texts.get(R.string.report_balance_end) to formatSigned(balanceAtEnd),
+        texts.get(R.string.report_vacation_days) to formatDays(days.sumOf { it.vacationDaysUsed }),
+        texts.get(R.string.report_flex_days) to formatDays(days.sumOf { d -> d.absences.filter { it.type == AbsenceType.FLEX_DAY }.sumOf { it.fraction } }),
     )
+
+    private val columns = listOf(
+        R.string.report_col_date, R.string.report_col_day, R.string.clock_in, R.string.clock_out, R.string.break_label,
+        R.string.worked, R.string.report_col_target, R.string.balance, R.string.report_col_note,
+    ).map { texts.get(it) }
 
     /** Semicolon-separated with a BOM, so Excel and LibreOffice open it correctly in German. */
     fun csv(): String = buildString {
         append('\uFEFF')
-        appendLine(listOf("Datum", "Tag", "Kommen", "Gehen", "Pause", "Gearbeitet", "Soll", "Saldo", "Bemerkung").joinToString(";"))
+        appendLine(columns.joinToString(";"))
         rows.forEach { r ->
             appendLine(listOf(r.date, r.weekday, r.from, r.to, r.pause, r.worked, r.target, r.balance, quote(r.note)).joinToString(";"))
         }
         appendLine()
+        employer?.let { appendLine("${texts.get(R.string.employers)};$it") }
         totals.forEach { (k, v) -> appendLine("$k;$v") }
     }
 
@@ -112,10 +122,13 @@ class MonthReport(
 
         var y = 50f
         c.drawText("Feierabend – $title", 36f, y, heading)
+        if (employer != null) {
+            y += 16f
+            c.drawText(texts.get(R.string.report_employer, employer), 36f, y, muted)
+        }
         y += 28f
         val x = floatArrayOf(36f, 76f, 104f, 144f, 184f, 224f, 274f, 314f, 360f)
-        listOf("Datum", "Tag", "Kommen", "Gehen", "Pause", "Gearbeitet", "Soll", "Saldo", "Bemerkung")
-            .forEachIndexed { i, h -> c.drawText(h, x[i], y, bold) }
+        columns.forEachIndexed { i, h -> c.drawText(h, x[i], y, bold) }
         y += 4f
         c.drawLine(36f, y, 559f, y, muted)
         y += 13f

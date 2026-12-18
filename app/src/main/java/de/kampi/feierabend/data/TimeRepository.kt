@@ -124,10 +124,11 @@ class TimeRepository(
      * Creates absences for the given days. Existing absences on those days are
      * replaced to avoid double bookings.
      */
-    suspend fun setAbsences(days: List<LocalDate>, type: AbsenceType, fraction: Double, note: String) =
+    /** Stores one absence per day; [days] maps each day to its fraction of the day's target. */
+    suspend fun setAbsences(days: Map<LocalDate, Double>, type: AbsenceType, note: String) =
         db.withTransaction {
-            days.forEach { dao.deleteAbsencesOn(it.toEpochDay()) }
-            dao.insertAbsences(days.map { Absence(date = it.toEpochDay(), type = type, fraction = fraction, note = note) })
+            days.keys.forEach { dao.deleteAbsencesOn(it.toEpochDay()) }
+            dao.insertAbsences(days.map { (d, f) -> Absence(date = d.toEpochDay(), type = type, fraction = f, note = note) })
         }
 
     suspend fun deleteAbsence(a: Absence) = dao.deleteAbsence(a)

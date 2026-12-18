@@ -20,10 +20,12 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
-val GERMAN: Locale = Locale.GERMANY
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-private val dateFmt = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-private val shortDateFmt = DateTimeFormatter.ofPattern("dd.MM.")
+
+/** German dates (18.12.2026) in German, ISO-like dates (2026-12-18) in every other language. */
+private val isGerman: Boolean get() = Locale.getDefault().language == "de"
+private val dateFmt get() = DateTimeFormatter.ofPattern(if (isGerman) "dd.MM.yyyy" else "yyyy-MM-dd")
+private val shortDateFmt get() = DateTimeFormatter.ofPattern(if (isGerman) "dd.MM." else "MM-dd")
 
 /** 450 → "7:30" */
 fun formatHm(minutes: Int): String {
@@ -38,8 +40,10 @@ fun formatSigned(minutes: Int): String = if (minutes > 0) "+" + formatHm(minutes
 fun formatTime(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(timeFmt)
 fun formatDate(d: LocalDate): String = d.format(dateFmt)
 fun formatShortDate(d: LocalDate): String = d.format(shortDateFmt)
-fun weekdayShort(d: LocalDate): String = d.dayOfWeek.getDisplayName(TextStyle.SHORT, GERMAN).removeSuffix(".")
-fun formatDays(days: Double): String = if (days % 1.0 == 0.0) days.toInt().toString() else "%.1f".format(GERMAN, days)
+fun weekdayShort(d: LocalDate): String = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).removeSuffix(".")
+fun weekdayLong(d: LocalDate): String = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+fun monthName(m: java.time.Month): String = m.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
+fun formatDays(days: Double): String = if (days % 1.0 == 0.0) days.toInt().toString() else "%.1f".format(Locale.getDefault(), days)
 
 /** Parses "7:30", "7.5", "7,5" or "450m" into minutes. A leading "-" makes the value negative. */
 fun parseHm(text: String): Int? {

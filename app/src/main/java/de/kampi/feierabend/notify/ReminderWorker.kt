@@ -61,21 +61,21 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
         if (r.breakDue && !onBreak && day.grossMinutes >= WorkRules.BREAK_DUE_AFTER_MINUTES && day.stampedBreakMinutes < 30) {
             notifyOnce(
-                Kind.BREAK, "Zeit für eine Pause",
-                "Du arbeitest seit über 6 Stunden ohne richtige Pause. Gesetzlich sind 30 Minuten Pflicht.",
+                Kind.BREAK, applicationContext.getString(R.string.reminder_break_title),
+                applicationContext.getString(R.string.reminder_break_text),
             )
         }
         if (r.maxHours && day.netWorkMinutes >= WorkRules.MAX_WORK_MINUTES - 15) {
             notifyOnce(
-                Kind.MAX_HOURS, "Gleich 10 Stunden",
-                "Du hast schon ${formatHm(day.netWorkMinutes)} h gearbeitet. Mehr als 10 Stunden am Tag sind nicht erlaubt.",
+                Kind.MAX_HOURS, applicationContext.getString(R.string.reminder_max_title),
+                applicationContext.getString(R.string.reminder_max_text, formatHm(day.netWorkMinutes)),
             )
         }
         val evening = LocalTime.now().hour >= Reminders.STILL_CLOCKED_IN_HOUR || open.date < LocalDate.now().toEpochDay()
         if (r.stillClockedIn && evening) {
             notifyOnce(
-                Kind.STILL_CLOCKED_IN, "Noch eingestempelt",
-                "Du bist seit ${formatTime(open.start)} eingestempelt. Vergessen auszustempeln?",
+                Kind.STILL_CLOCKED_IN, applicationContext.getString(R.string.reminder_still_in_title),
+                applicationContext.getString(R.string.reminder_still_in_text, formatTime(open.start)),
             )
         }
         return Result.success()
@@ -113,8 +113,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         private const val PREFS = "reminders_shown"
 
         fun ensureChannel(ctx: Context) {
-            val channel = NotificationChannel(CHANNEL, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Pause fällig, 10-Stunden-Grenze, noch eingestempelt"
+            val channel = NotificationChannel(CHANNEL, ctx.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = ctx.getString(R.string.reminder_channel_description)
             }
             ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }

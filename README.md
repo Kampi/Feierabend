@@ -7,9 +7,9 @@
 
 Free and open-source time tracking for **a single person** on Android. Clock in, clock out and take breaks, with a flextime balance, a vacation account and public holidays for each German federal state. There are no ads, no tracking and no account. Your data stays on the device or on your own WebDAV server.
 
-The app UI is in German, because it targets German working-time rules (public holidays, Gleitzeit, ArbZG).
+The app is available in German and English. It follows German working-time rules (public holidays, Gleitzeit, ArbZG).
 
-> Feierabend is an independent project. Its feature set follows classic "Stempeluhr" (time clock) apps, but it contains no third-party code and is not affiliated with any other vendor. It was previously called OpenStempel.
+> Feierabend is an independent project. Its feature set follows classic "Stempeluhr" (time clock) apps, but it contains no third-party code and is not affiliated with any other vendor.
 
 ## Install
 
@@ -18,21 +18,35 @@ The app UI is in German, because it targets German working-time rules (public ho
 
 Android 8.0 or newer. The APK on GitHub and the F-Droid build are signed with different keys, so switching between them needs a reinstall (export a backup first).
 
+## Screenshots
+
+<p>
+<img src="docs/screenshots/en/1_today.png" alt="Today" width="160">
+<img src="docs/screenshots/en/2_clock_out.png" alt="Clock out" width="160">
+<img src="docs/screenshots/en/3_month.png" alt="Month" width="160">
+<img src="docs/screenshots/en/4_absences.png" alt="Absences" width="160">
+<img src="docs/screenshots/en/5_settings.png" alt="Settings" width="160">
+<img src="docs/screenshots/en/6_flextime.png" alt="Flextime balance" width="160">
+</p>
+
+The screenshots show demo data. German versions are in [docs/screenshots/de](docs/screenshots/de).
+
 ## Features
 
 | Area | What it does |
 | --- | --- |
 | Time stamps | Clock in, clock out, break. Each day's entries can be edited afterwards, including entries that cross midnight. Stamping on a full vacation or flex day removes that day off |
 | End of day | Shows when you reach today's target ("Feierabend um 16:12"), including the legal break, in the app and the widget |
-| Widget | Home-screen widget with **Kommen / Pause / Gehen** buttons, current status, today's time and balance |
+| Widget | Home-screen widget with **Kommen / Pause / Gehen** buttons, current status, today's time and balance. The time keeps running every minute while you are clocked in |
 | Quick settings tile | Clock in from the status bar. While clocked in, the tile opens the clock-out dialog |
 | Reminders | Notifications when a break is due after 6 hours, shortly before the 10-hour limit, and when you are still clocked in at 8 pm. Each can be switched off |
 | Legal checks | Warns about less than 11 hours of rest between two working days (ArbZG §5) and about more than 10 hours of work (ArbZG §3) |
 | Breaks | The break button works as a stopwatch. When clocking out, a dialog summarizes the day and lets you add a forgotten break from up to three presets (default 15/30/45 min). Breaks can be deducted automatically, either a fixed amount or the legal minimum (ArbZG §4) |
 | Absences | Vacation (full or half day), sick leave, **flex day** (full or half), business trip, other paid absence. Date ranges skip weekends and public holidays automatically |
 | Public holidays | Computed offline for all 16 federal states. Christmas Eve and New Year's Eve count as half days by default. Optional regional holidays (Assumption Day in Bavaria, Corpus Christi in Saxony/Thuringia, Augsburg Peace Festival) |
-| Accounts | Flextime balance with a starting carry-over and optional upper and lower limits, and a vacation account that carries remaining days into the next year |
-| Working-time model | One daily target (net, without breaks) for Monday to Friday |
+| Accounts | Flextime balance with a starting carry-over and optional upper and lower limits. Hours above the upper limit can be cut off at the end of each month, as many employers do. Vacation account that carries remaining days into the next year |
+| Employers | List of your employers with their first day. At a new employer the balance and vacation start over, with pro-rata vacation in the first year. The employer is shown in the month view and the monthly report |
+| Working-time model | One daily target (net, without breaks) for Monday to Friday, or a separate target for each weekday for part time |
 | Month view | Target vs. worked time, flex days, balance, and the vacation account: days taken this month, total for the year, days left. Exports a time sheet as PDF or CSV |
 | Backup | Own settings screen. WebDAV (Nextcloud, ownCloud, Synology, Apache/nginx, rclone, …), on demand or automatically daily/weekly, with rotation. Local JSON export and import as well |
 
@@ -108,7 +122,6 @@ app/src/main/java/de/kampi/feierabend/
 - The WebDAV password is encrypted with AES-256-GCM. The key is generated in the Android Keystore (hardware-backed where available) and cannot be exported. The password is never shown in the UI and is **not** included in backup files. After moving to a new device you have to enter it again. For Nextcloud, use an app password.
 - If your server uses a private CA or a self-signed certificate, install the certificate in Android (*Settings → Security → Encryption & credentials → Install a certificate*). The app trusts user-installed CAs.
 - Plain `http://` is allowed for home networks. The app shows a warning when you use it.
-- Backups made with OpenStempel can still be imported and restored.
 
 ## Support
 

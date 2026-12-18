@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.glance.ColorFilter
@@ -24,6 +25,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -106,23 +108,31 @@ private fun WidgetContent(settings: WorkSettings, data: TimeData) {
     }
 
     val left = WorkRules.minutesUntilTarget(day, calc)
-    val konto = "Konto ${formatSigned(balance)}"
+    val context = LocalContext.current
+    fun t(id: Int, vararg args: Any) = context.getString(id, *args)
+    val konto = t(R.string.widget_balance, formatSigned(balance))
     // Two short lines next to the buttons, so the widget fits into one row of the home screen
     // Each line holds about 25 characters next to the buttons on a 4-column widget
     val (line1, line2) = when (state) {
         ClockState.OFF ->
-            if (day.grossMinutes > 0) "Feierabend ✓ ${formatHm(day.netWorkMinutes)} h" to konto
-            else "Nicht eingestempelt" to konto
+            if (day.grossMinutes > 0) t(R.string.widget_done, formatHm(day.netWorkMinutes)) to konto
+            else t(R.string.widget_not_clocked_in) to konto
         ClockState.WORKING -> "${formatHm(day.netWorkMinutes)} h · $konto" to (
-            "Seit ${openSince?.let(::formatTime) ?: "–"} · " + when (left) {
-                null -> "läuft"
-                0 -> "Soll erreicht ✓"
-                else -> "bis ${formatTime(now + left * 60_000L)}"
+            t(R.string.widget_since, openSince?.let(::formatTime) ?: "–") + " · " + when (left) {
+                null -> t(R.string.widget_running)
+                0 -> t(R.string.widget_target_reached)
+                else -> t(R.string.widget_until, formatTime(now + left * 60_000L))
             }
             )
         ClockState.ON_BREAK -> (
-            "Pause " + (activeBreak?.end?.let { "bis ${formatTime(it)}" } ?: "seit ${activeBreak?.start?.let(::formatTime)}")
+            activeBreak?.end?.let { t(R.string.status_break_until, formatTime(it)) } ?: t(R.string.status_break_since, activeBreak?.start?.let(::formatTime) ?: "–")
             ) to "${formatHm(day.netWorkMinutes)} h · $konto"
+    }
+
+    // Keep the worked time and balance running while clocked in
+    val clockedIn = state != ClockState.OFF
+    LaunchedEffect(clockedIn) {
+        if (clockedIn) WidgetTicker.start(context) else WidgetTicker.stop(context)
     }
 
     GlanceTheme {
@@ -148,7 +158,7 @@ private fun WidgetContent(settings: WorkSettings, data: TimeData) {
             Spacer(GlanceModifier.width(8.dp))
             WidgetButton(
                 icon = R.drawable.ic_widget_clock_in,
-                description = "Kommen",
+                description = t(R.string.clock_in),
                 onClick = actionRunCallback<ClockInAction>(),
                 enabled = state == ClockState.OFF,
                 background = clockInGreen,
@@ -157,7 +167,7 @@ private fun WidgetContent(settings: WorkSettings, data: TimeData) {
             Spacer(GlanceModifier.width(4.dp))
             WidgetButton(
                 icon = if (state == ClockState.ON_BREAK) R.drawable.ic_widget_resume else R.drawable.ic_widget_break,
-                description = if (state == ClockState.ON_BREAK) "Weiter" else "Pause",
+                description = t(if (state == ClockState.ON_BREAK) R.string.resume else R.string.break_label),
                 onClick = actionRunCallback<BreakAction>(),
                 enabled = state != ClockState.OFF,
                 background = GlanceTheme.colors.secondaryContainer,
@@ -166,7 +176,7 @@ private fun WidgetContent(settings: WorkSettings, data: TimeData) {
             Spacer(GlanceModifier.width(4.dp))
             WidgetButton(
                 icon = R.drawable.ic_widget_clock_out,
-                description = "Gehen",
+                description = t(R.string.clock_out),
                 // Opens the app's clock-out dialog, where a break can still be entered
                 onClick = actionStartActivity<MainActivity>(actionParametersOf(clockOutKey to true)),
                 enabled = state != ClockState.OFF,
@@ -227,4 +237,10 @@ class BreakAction : ActionCallback {
 
 class StempelWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = StempelWidget()
+
+    // Last widget removed: nothing left to refresh
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetTicker.stop(context)
+    }
 }

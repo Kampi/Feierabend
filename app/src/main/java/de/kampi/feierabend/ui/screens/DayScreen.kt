@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +76,7 @@ fun DayScreen(vm: AppViewModel, date: LocalDate, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("${weekdayShort(date)}, ${formatDate(date)}") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         val s = state ?: run {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -86,61 +88,61 @@ fun DayScreen(vm: AppViewModel, date: LocalDate, onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionCard("Übersicht") {
-                day.holiday?.let { Text("Feiertag: ${it.name}") }
-                DayFigures(day, balanceLabel = "Saldo", showTarget = true)
+            SectionCard(stringResource(R.string.day_overview)) {
+                day.holiday?.let { Text(stringResource(R.string.day_holiday, stringResource(it.name))) }
+                DayFigures(day, balanceLabel = stringResource(R.string.balance), showTarget = true)
             }
 
-            SectionCard("Arbeitszeiten") {
-                if (day.workIntervals.isEmpty()) Text("Nichts gestempelt", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionCard(stringResource(R.string.day_work_times)) {
+                if (day.workIntervals.isEmpty()) Text(stringResource(R.string.day_nothing_stamped), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 day.workIntervals.forEach { w ->
                     IntervalRow(
-                        text = "${formatTime(w.start)} – ${w.end?.let(::formatTime) ?: "offen"}",
+                        text = "${formatTime(w.start)} – ${w.end?.let(::formatTime) ?: stringResource(R.string.open_end)}",
                         onEdit = { edit = IntervalEdit(false, w.id, w.start, w.end) },
                         onDelete = { vm.deleteWork(w) },
                     )
                 }
                 OutlinedButton(onClick = { edit = IntervalEdit(false, 0, null, null) }) {
-                    Icon(Icons.Filled.Add, null); Text(" Arbeitszeit hinzufügen")
+                    Icon(Icons.Filled.Add, null); Text(" " + stringResource(R.string.day_add_work))
                 }
             }
 
-            SectionCard("Pausen") {
-                if (day.breakIntervals.isEmpty()) Text("Keine Pause", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionCard(stringResource(R.string.day_breaks)) {
+                if (day.breakIntervals.isEmpty()) Text(stringResource(R.string.day_no_break), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 day.breakIntervals.forEach { b ->
                     IntervalRow(
-                        text = "${formatTime(b.start)} – ${b.end?.let(::formatTime) ?: "offen"}",
+                        text = "${formatTime(b.start)} – ${b.end?.let(::formatTime) ?: stringResource(R.string.open_end)}",
                         onEdit = { edit = IntervalEdit(true, b.id, b.start, b.end) },
                         onDelete = { vm.deleteBreak(b) },
                     )
                 }
                 OutlinedButton(onClick = { edit = IntervalEdit(true, 0, null, null) }) {
-                    Icon(Icons.Filled.Add, null); Text(" Pause hinzufügen")
+                    Icon(Icons.Filled.Add, null); Text(" " + stringResource(R.string.day_add_break))
                 }
             }
 
-            SectionCard("Abwesenheit") {
-                if (day.absences.isEmpty()) Text("Keine", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionCard(stringResource(R.string.day_absence)) {
+                if (day.absences.isEmpty()) Text(stringResource(R.string.none), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 day.absences.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            a.type.label + (if (a.fraction < 1.0) " (halber Tag)" else "") +
+                            stringResource(a.type.label) + (if (a.fraction < 1.0) " " + stringResource(R.string.half_day_suffix) else "") +
                                 (if (a.note.isNotBlank()) " – ${a.note}" else ""),
                             Modifier.weight(1f),
                         )
-                        IconButton(onClick = { vm.deleteAbsences(listOf(a)) }) { Icon(Icons.Filled.Delete, "Löschen") }
+                        IconButton(onClick = { vm.deleteAbsences(listOf(a)) }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
                     }
                 }
                 OutlinedButton(onClick = { absenceDialog = true }) {
-                    Icon(Icons.Filled.Add, null); Text(" Abwesenheit eintragen")
+                    Icon(Icons.Filled.Add, null); Text(" " + stringResource(R.string.absence_add))
                 }
             }
         }
 
         if (absenceDialog) {
-            AbsenceDialog(s, initialFrom = date, onDismiss = { absenceDialog = false }) { days, type, fraction, note ->
+            AbsenceDialog(s, initialFrom = date, onDismiss = { absenceDialog = false }) { days, type, note ->
                 absenceDialog = false
-                vm.setAbsences(days, type, fraction, note)
+                vm.setAbsences(days, type, note)
             }
         }
 
@@ -163,8 +165,8 @@ fun DayScreen(vm: AppViewModel, date: LocalDate, onBack: () -> Unit) {
 private fun IntervalRow(text: String, onEdit: () -> Unit, onDelete: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Bearbeiten") }
-        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Löschen") }
+        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, stringResource(R.string.edit)) }
+        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
     }
     HorizontalDivider()
 }
@@ -184,19 +186,19 @@ private fun IntervalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (edit.isBreak) "Pause" else "Arbeitszeit") },
+        title = { Text(stringResource(if (edit.isBreak) R.string.break_label else R.string.work_time)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { picking = "start" }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Beginn: %02d:%02d".format(start.hour, start.minute))
+                    Text(stringResource(R.string.start_at, "%02d:%02d".format(start.hour, start.minute)))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = end != null, onCheckedChange = { end = if (it) start.plusHours(1) else null })
-                    Text("  Ende gesetzt")
+                    Text("  " + stringResource(R.string.end_set))
                 }
                 end?.let { e ->
                     OutlinedButton(onClick = { picking = "end" }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Ende: %02d:%02d".format(e.hour, e.minute) + if (e.isBefore(start)) " (Folgetag)" else "")
+                        Text(stringResource(R.string.end_at, "%02d:%02d".format(e.hour, e.minute)) + if (e.isBefore(start)) " " + stringResource(R.string.next_day_suffix) else "")
                     }
                 }
             }
@@ -206,13 +208,13 @@ private fun IntervalDialog(
                 val s = millisAt(date, start)
                 val e = end?.let { t -> millisAt(if (t.isBefore(start)) date.plusDays(1) else date, t) }
                 onSave(s, e)
-            }) { Text("Speichern") }
+            }) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 
     when (picking) {
-        "start" -> TimePickerDialog("Beginn", start, onDismiss = { picking = null }) { start = it; picking = null }
-        "end" -> TimePickerDialog("Ende", end ?: start, onDismiss = { picking = null }) { end = it; picking = null }
+        "start" -> TimePickerDialog(stringResource(R.string.start), start, onDismiss = { picking = null }) { start = it; picking = null }
+        "end" -> TimePickerDialog(stringResource(R.string.end), end ?: start, onDismiss = { picking = null }) { end = it; picking = null }
     }
 }

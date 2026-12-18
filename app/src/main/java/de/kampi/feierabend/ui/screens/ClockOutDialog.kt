@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -42,25 +44,25 @@ fun ClockOutDialog(s: AppState, at: Long, onDismiss: () -> Unit, onConfirm: (ext
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Feierabend!") },
+        title = { Text(stringResource(R.string.clock_out_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.settings.breakPresets.isNotEmpty()) {
-                    Text("Wie lange hattest du Pause?", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.clock_out_break_question), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = extra == 0, onClick = { extra = 0 }, label = { Text("Keine") })
+                        FilterChip(selected = extra == 0, onClick = { extra = 0 }, label = { Text(stringResource(R.string.none)) })
                         s.settings.breakPresets.forEach { m ->
                             // A break longer than the time present cannot be booked
                             val fits = s.clockOutPreview(at, m)?.extraMinutes == m
-                            FilterChip(selected = extra == m, onClick = { extra = m }, enabled = fits, label = { Text("$m min") })
+                            FilterChip(selected = extra == m, onClick = { extra = m }, enabled = fits, label = { Text(stringResource(R.string.minutes_short, m)) })
                         }
                     }
                     HorizontalDivider()
                 }
-                DayFigures(p.day, balanceLabel = "Saldo heute", from = p.start, to = p.end, balance = p.balance)
+                DayFigures(p.day, balanceLabel = stringResource(R.string.balance_today), from = p.start, to = p.end, balance = p.balance)
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(extra) }) { Text("Ausstempeln") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Doch nicht") } },
+        confirmButton = { TextButton(onClick = { onConfirm(extra) }) { Text(stringResource(R.string.clock_out_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.clock_out_not_yet)) } },
     )
 }

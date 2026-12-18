@@ -11,6 +11,7 @@
 
 package de.kampi.feierabend.tile
 
+import de.kampi.feierabend.R
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -62,9 +63,9 @@ class ClockTileService : TileService() {
             val tile = qsTile ?: return@launch
             val open = Graph.time.snapshot().work.lastOrNull { it.end == null }
             tile.state = if (open != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.label = if (open != null) "Gehen" else "Kommen"
+            tile.label = getString(if (open != null) R.string.clock_out else R.string.clock_in)
             if (Build.VERSION.SDK_INT >= 29) {
-                tile.subtitle = open?.let { "seit ${formatTime(it.start)}" } ?: "Feierabend"
+                tile.subtitle = open?.let { getString(R.string.tile_since, formatTime(it.start)) } ?: getString(R.string.status_done)
             }
             tile.updateTile()
         }

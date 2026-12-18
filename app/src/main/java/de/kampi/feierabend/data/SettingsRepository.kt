@@ -11,6 +11,9 @@
 
 package de.kampi.feierabend.data
 
+import de.kampi.feierabend.domain.Employer
+import androidx.annotation.StringRes
+import de.kampi.feierabend.R
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -32,8 +35,8 @@ import de.kampi.feierabend.domain.WorkSettings
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-enum class AutoBackupInterval(val label: String, val days: Long) {
-    OFF("Aus", 0), DAILY("Täglich", 1), WEEKLY("Wöchentlich", 7)
+enum class AutoBackupInterval(@StringRes val label: Int, val days: Long) {
+    OFF(R.string.backup_interval_off, 0), DAILY(R.string.backup_interval_daily, 1), WEEKLY(R.string.backup_interval_weekly, 7)
 }
 
 /**
@@ -78,6 +81,9 @@ class SettingsRepository(private val context: Context) {
         val initialBalance = intPreferencesKey("initial_balance")
         val flexUpper = intPreferencesKey("flex_upper_limit") // absent = no limit
         val flexLower = intPreferencesKey("flex_lower_limit")
+        val flexCap = booleanPreferencesKey("flex_cap_at_limit")
+        /** One employer per line: "yyyy-MM-dd|name". */
+        val employers = stringPreferencesKey("employers")
         val remindBreak = booleanPreferencesKey("remind_break")
         val remindMaxHours = booleanPreferencesKey("remind_max_hours")
         val remindClockedIn = booleanPreferencesKey("remind_clocked_in")
@@ -121,6 +127,11 @@ class SettingsRepository(private val context: Context) {
             initialBalanceMinutes = p[K.initialBalance] ?: d.initialBalanceMinutes,
             flexUpperLimitMinutes = p[K.flexUpper],
             flexLowerLimitMinutes = p[K.flexLower],
+            capAtUpperLimit = p[K.flexCap] ?: d.capAtUpperLimit,
+            employers = p[K.employers].orEmpty().lines().mapNotNull { line ->
+                val (date, name) = line.split('|', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+                runCatching { Employer(name, LocalDate.parse(date)) }.getOrNull()
+            },
             reminders = Reminders(
                 breakDue = p[K.remindBreak] ?: d.reminders.breakDue,
                 maxHours = p[K.remindMaxHours] ?: d.reminders.maxHours,
@@ -185,6 +196,8 @@ class SettingsRepository(private val context: Context) {
             p[K.initialBalance] = s.initialBalanceMinutes
             s.flexUpperLimitMinutes?.let { p[K.flexUpper] = it } ?: p.remove(K.flexUpper)
             s.flexLowerLimitMinutes?.let { p[K.flexLower] = it } ?: p.remove(K.flexLower)
+            p[K.flexCap] = s.capAtUpperLimit
+            p[K.employers] = s.employers.joinToString("\n") { "${it.start}|${it.name.replace('\n', ' ')}" }
             p[K.remindBreak] = s.reminders.breakDue
             p[K.remindMaxHours] = s.reminders.maxHours
             p[K.remindClockedIn] = s.reminders.stillClockedIn

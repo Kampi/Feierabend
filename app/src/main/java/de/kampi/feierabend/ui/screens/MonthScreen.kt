@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -52,7 +54,7 @@ import de.kampi.feierabend.domain.AbsenceType
 import de.kampi.feierabend.domain.DaySummary
 import de.kampi.feierabend.ui.AppViewModel
 import de.kampi.feierabend.ui.BalanceText
-import de.kampi.feierabend.ui.GERMAN
+import de.kampi.feierabend.ui.monthName
 import de.kampi.feierabend.ui.LabelBalance
 import de.kampi.feierabend.ui.LabelValue
 import de.kampi.feierabend.ui.SectionCard
@@ -62,7 +64,6 @@ import de.kampi.feierabend.ui.formatShortDate
 import de.kampi.feierabend.ui.weekdayShort
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle
 
 @Composable
 fun MonthScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
@@ -89,23 +90,27 @@ fun MonthScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            IconButton(onClick = { monthIndex-- }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Vorheriger Monat") }
-            Text(
-                "${month.month.getDisplayName(TextStyle.FULL_STANDALONE, GERMAN)} ${month.year}",
-                style = MaterialTheme.typography.titleLarge,
+            IconButton(onClick = { monthIndex-- }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_month)) }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.clickable { monthIndex = YearMonth.now().let { it.year * 12 + it.monthValue - 1 } },
-            )
+            ) {
+                Text("${monthName(month.month)} ${month.year}", style = MaterialTheme.typography.titleLarge)
+                s.settings.employerOn(month.atEndOfMonth())?.let {
+                    Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Row {
-                IconButton(onClick = { monthIndex++ }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Nächster Monat") }
+                IconButton(onClick = { monthIndex++ }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_month)) }
                 Box {
-                    IconButton(onClick = { exportMenu = true }) { Icon(Icons.Filled.Description, "Monatsbericht") }
+                    IconButton(onClick = { exportMenu = true }) { Icon(Icons.Filled.Description, stringResource(R.string.month_report)) }
                     DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Monatsbericht als PDF") },
+                            text = { Text(stringResource(R.string.month_report_pdf)) },
                             onClick = { exportMenu = false; pdfLauncher.launch("Feierabend-$month.pdf") },
                         )
                         DropdownMenuItem(
-                            text = { Text("Monatsbericht als CSV (Excel)") },
+                            text = { Text(stringResource(R.string.month_report_csv)) },
                             onClick = { exportMenu = false; csvLauncher.launch("Feierabend-$month.csv") },
                         )
                     }
@@ -115,30 +120,32 @@ fun MonthScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 SectionCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    LabelValue("Sollzeit im Monat", formatHm(days.sumOf { it.targetMinutes }))
-                    LabelValue("Sollzeit bis heute", formatHm(pastDays.sumOf { it.targetMinutes }))
-                    LabelValue("Gearbeitet (mit Urlaub & Co.)", formatHm(days.sumOf { it.creditedMinutes }))
+                    LabelValue(stringResource(R.string.month_target), formatHm(days.sumOf { it.targetMinutes }))
+                    LabelValue(stringResource(R.string.month_target_until_today), formatHm(pastDays.sumOf { it.targetMinutes }))
+                    LabelValue(stringResource(R.string.worked_incl_absences), formatHm(days.sumOf { it.creditedMinutes }))
                     val flexDays = days.sumOf { d -> d.absences.filter { it.type == AbsenceType.FLEX_DAY }.sumOf { it.fraction } }
                     if (flexDays > 0) {
-                        LabelBalance("Gleittage (${formatDays(flexDays)})", -days.sumOf { it.flexDayMinutes })
+                        LabelBalance(stringResource(R.string.month_flex_days, formatDays(flexDays)), -days.sumOf { it.flexDayMinutes })
                     }
                     HorizontalDivider()
-                    LabelBalance("Saldo bis heute", pastDays.sumOf { it.balanceMinutes })
+                    LabelBalance(stringResource(R.string.balance_until_today), pastDays.sumOf { it.balanceMinutes })
                     val end = minOf(month.atEndOfMonth(), s.today)
                     if (!end.isBefore(month.atDay(1))) {
-                        LabelBalance("Gleitzeitkonto am ${formatShortDate(end)}", s.balanceUntil(end), bold = true)
+                        val capped = s.calc.cappedMinutes(month, s.data.work, s.data.breaks, s.data.absences, s.now)
+                        if (capped > 0) LabelBalance(stringResource(R.string.month_capped), -capped)
+                        LabelBalance(stringResource(R.string.flex_balance_on, formatShortDate(end)), s.balanceUntil(end), bold = true)
                     }
                 }
             }
             item {
                 val account = s.calc.vacationAccount(month.year, s.data.absences, s.today)
-                SectionCard("Urlaub", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    LabelValue("Urlaub in diesem Monat", "${formatDays(days.sumOf { it.vacationDaysUsed })} Tage")
+                SectionCard(stringResource(R.string.absence_vacation), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    LabelValue(stringResource(R.string.month_vacation_this_month), stringResource(R.string.days_count, formatDays(days.sumOf { it.vacationDaysUsed })))
                     HorizontalDivider()
-                    LabelValue("Urlaubstage ${month.year} insgesamt", formatDays(account.total))
-                    LabelValue("Schon genommen", formatDays(account.taken))
-                    if (account.planned > 0) LabelValue("Schon eingeplant", formatDays(account.planned))
-                    LabelValue("Noch übrig", formatDays(account.remaining))
+                    LabelValue(stringResource(R.string.month_vacation_total, month.year), formatDays(account.total))
+                    LabelValue(stringResource(R.string.month_vacation_taken), formatDays(account.taken))
+                    if (account.planned > 0) LabelValue(stringResource(R.string.month_vacation_planned), formatDays(account.planned))
+                    LabelValue(stringResource(R.string.vacation_remaining), formatDays(account.remaining))
                 }
             }
             items(days, key = { it.date.toEpochDay() }) { d ->
@@ -166,11 +173,11 @@ private fun DayRow(d: DaySummary, isToday: Boolean, isFuture: Boolean, onClick: 
             Text(formatShortDate(d.date), style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.weight(1f)) {
-            val labels = buildList {
-                d.holiday?.let { add(it.name) }
-                d.absences.forEach { add(it.type.label + if (it.fraction < 1.0) " ½" else "") }
+            val labels = buildList<String> {
+                d.holiday?.let { add(stringResource(it.name)) }
+                d.absences.forEach { add(stringResource(it.type.label) + if (it.fraction < 1.0) " ½" else "") }
                 if (isFuture && d.flexDayMinutes > 0) add("−${formatHm(d.flexDayMinutes)} h") // no balance shown for future days
-                if (d.hasOpenPastInterval) add("⚠ nicht ausgestempelt")
+                if (d.hasOpenPastInterval) add("⚠ " + stringResource(R.string.month_not_clocked_out))
             }
             if (labels.isNotEmpty()) Text(labels.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             if (d.grossMinutes > 0 || d.targetMinutes > 0) {

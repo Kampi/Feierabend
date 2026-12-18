@@ -41,6 +41,9 @@ object Graph {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Translated texts for code outside of Compose. */
+    val texts: Texts get() = AndroidTexts(appContext)
+
     fun init(context: Context) {
         appContext = context.applicationContext
         db = AppDatabase.create(appContext)

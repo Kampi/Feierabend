@@ -11,6 +11,9 @@
 
 package de.kampi.feierabend.backup
 
+import de.kampi.feierabend.domain.Employer
+import de.kampi.feierabend.Graph
+import de.kampi.feierabend.R
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import de.kampi.feierabend.data.Absence
@@ -47,6 +50,8 @@ data class BackupSettings(
     val breakPresets: List<Int> = WorkSettings.DEFAULT_BREAK_PRESETS,
     val flexUpperLimitMinutes: Int? = null,
     val flexLowerLimitMinutes: Int? = null,
+    val capAtUpperLimit: Boolean = false,
+    val employers: List<BackupEmployer> = emptyList(),
     val remindBreak: Boolean = true,
     val remindMaxHours: Boolean = true,
     val remindClockedIn: Boolean = true,
@@ -73,6 +78,8 @@ data class BackupSettings(
         breakPresets = WorkSettings.cleanBreakPresets(breakPresets),
         flexUpperLimitMinutes = flexUpperLimitMinutes,
         flexLowerLimitMinutes = flexLowerLimitMinutes,
+        capAtUpperLimit = capAtUpperLimit,
+        employers = employers.map { Employer(it.name, LocalDate.parse(it.start)) },
         reminders = Reminders(remindBreak, remindMaxHours, remindClockedIn),
         businessTripCreditsTarget = businessTripCreditsTarget,
         vacationDaysPerYear = vacationDaysPerYear,
@@ -97,6 +104,8 @@ data class BackupSettings(
             breakPresets = s.breakPresets,
             flexUpperLimitMinutes = s.flexUpperLimitMinutes,
             flexLowerLimitMinutes = s.flexLowerLimitMinutes,
+            capAtUpperLimit = s.capAtUpperLimit,
+            employers = s.employers.map { BackupEmployer(it.name, it.start.toString()) },
             remindBreak = s.reminders.breakDue,
             remindMaxHours = s.reminders.maxHours,
             remindClockedIn = s.reminders.stillClockedIn,
@@ -109,6 +118,9 @@ data class BackupSettings(
         )
     }
 }
+
+@Serializable
+data class BackupEmployer(val name: String, val start: String)
 
 @Serializable
 data class BackupFile(
@@ -151,7 +163,7 @@ class BackupManager(
 
     suspend fun import(bytes: ByteArray) {
         val file = json.decodeFromString(BackupFile.serializer(), bytes.toString(Charsets.UTF_8))
-        require(file.format == BackupFile.FORMAT || file.format == BackupFile.LEGACY_FORMAT) { "Keine Feierabend-Sicherung" }
+        require(file.format == BackupFile.FORMAT || file.format == BackupFile.LEGACY_FORMAT) { Graph.texts.get(R.string.backup_not_a_backup) }
         timeRepo.replaceAll(TimeData(file.work, file.breaks, file.absences))
         settingsRepo.saveWorkSettings(file.settings.toWorkSettings())
     }
@@ -164,7 +176,7 @@ class BackupManager(
     /** Uploads a backup and deletes old ones beyond [WebDavConfig.keepCount]. Returns the file name. */
     suspend fun uploadToWebDav(config: WebDavConfig? = null): String {
         val c = config ?: settingsRepo.currentWebDav()
-        require(c.isConfigured) { "WebDAV ist nicht eingerichtet" }
+        require(c.isConfigured) { Graph.texts.get(R.string.backup_webdav_not_set_up) }
         val bytes = export()
         val dav = client(c)
         dav.mkdirs(c.folder)

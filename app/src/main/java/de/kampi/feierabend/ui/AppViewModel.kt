@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui
 
+import androidx.annotation.StringRes
+import de.kampi.feierabend.R
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -139,11 +141,13 @@ class AppViewModel : ViewModel() {
     private val _busy = kotlinx.coroutines.flow.MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
+    private fun t(@StringRes id: Int, vararg args: Any): String = Graph.texts.get(id, *args)
+
     private fun act(block: suspend () -> Unit) = viewModelScope.launch {
         try {
             block()
         } catch (e: Exception) {
-            _messages.tryEmit("Fehler: ${e.message ?: e.javaClass.simpleName}")
+            _messages.tryEmit(t(R.string.error_message, e.message ?: e.javaClass.simpleName))
         }
         Graph.refreshWidgets()
     }
@@ -154,7 +158,7 @@ class AppViewModel : ViewModel() {
             withContext(Dispatchers.IO) { block() }
             successMessage?.let { _messages.tryEmit(it) }
         } catch (e: Exception) {
-            _messages.tryEmit("Fehler: ${e.message ?: e.javaClass.simpleName}")
+            _messages.tryEmit(t(R.string.error_message, e.message ?: e.javaClass.simpleName))
         } finally {
             _busy.value = false
         }
@@ -167,15 +171,15 @@ class AppViewModel : ViewModel() {
         val work = Graph.time.snapshot().work
         val open = work.lastOrNull { it.end == null } ?: return@act
         WorkRules.restBefore(work, open.start)?.takeIf { it < WorkRules.MIN_REST_MINUTES }?.let {
-            _messages.tryEmit("Nur ${formatHm(it)} h Ruhezeit seit dem letzten Gehen – vorgeschrieben sind 11 Stunden")
+            _messages.tryEmit(t(R.string.msg_short_rest, formatHm(it)))
         }
     }
 
     private fun reportRemoved(removed: List<Absence>) {
         if (removed.isEmpty()) return
-        val what = removed.map { it.type.label }.distinct().joinToString(" und ")
+        val what = removed.map { t(it.type.label) }.distinct().joinToString(t(R.string.list_and))
         val days = removed.map { formatShortDate(LocalDate.ofEpochDay(it.date)) }.distinct().joinToString(", ")
-        _messages.tryEmit("$what am $days gelöscht, weil du da arbeitest")
+        _messages.tryEmit(t(R.string.msg_days_off_removed, what, days))
     }
     fun toggleBreak() = act { Graph.time.toggleBreak() }
 
@@ -205,12 +209,12 @@ class AppViewModel : ViewModel() {
     fun saveBreak(b: BreakInterval) = act { Graph.time.saveBreak(b) }
     fun deleteBreak(b: BreakInterval) = act { Graph.time.deleteBreak(b) }
 
-    fun setAbsences(days: List<LocalDate>, type: AbsenceType, fraction: Double, note: String) = act {
+    fun setAbsences(days: Map<LocalDate, Double>, type: AbsenceType, note: String) = act {
         if (days.isEmpty()) {
-            _messages.tryEmit("In dem Zeitraum gibt es keine Arbeitstage")
+            _messages.tryEmit(t(R.string.msg_no_workdays))
         } else {
-            Graph.time.setAbsences(days, type, fraction, note)
-            _messages.tryEmit("${type.label}: ${days.size} Tag(e) eingetragen")
+            Graph.time.setAbsences(days, type, note)
+            _messages.tryEmit(t(R.string.msg_absence_added, t(type.label), days.size))
         }
     }
     fun deleteAbsences(list: List<Absence>) = act { list.forEach { Graph.time.deleteAbsence(it) } }
@@ -228,14 +232,14 @@ class AppViewModel : ViewModel() {
     }
 
     /** Tests the entered settings; an empty [newPassword] falls back to the stored one. */
-    fun testWebDav(c: WebDavConfig, newPassword: String) = io("Verbindung erfolgreich") {
+    fun testWebDav(c: WebDavConfig, newPassword: String) = io(t(R.string.msg_connection_ok)) {
         val password = newPassword.ifEmpty { Graph.settings.storedPassword() }
         Graph.backup.testWebDav(c.copy(password = password))
     }
 
     fun backupNow() = io {
         val name = Graph.backup.uploadToWebDav()
-        _messages.tryEmit("Gesichert: $name")
+        _messages.tryEmit(t(R.string.msg_backed_up, name))
     }
 
     fun listBackups(onResult: (List<String>) -> Unit) = io {
@@ -243,27 +247,30 @@ class AppViewModel : ViewModel() {
         withContext(Dispatchers.Main) { onResult(list) }
     }
 
-    fun restore(name: String) = io("Wiederhergestellt: $name") { Graph.backup.restoreFromWebDav(name) }
+    fun restore(name: String) = io(t(R.string.msg_restored, name)) { Graph.backup.restoreFromWebDav(name) }
 
     /** Saves the time sheet of [month] as PDF or CSV to [uri]. */
-    fun exportMonthReport(uri: Uri, month: YearMonth, pdf: Boolean) = io("Bericht gespeichert") {
-        val s = state.value ?: error("Daten noch nicht geladen")
+    fun exportMonthReport(uri: Uri, month: YearMonth, pdf: Boolean) = io(t(R.string.msg_report_saved)) {
+        val s = state.value ?: error(t(R.string.error_not_loaded))
         val end = minOf(month.atEndOfMonth(), s.today)
-        val report = MonthReport(month, s.days(month.atDay(1), month.atEndOfMonth()), s.balanceUntil(end))
+        val report = MonthReport(
+            month, s.days(month.atDay(1), month.atEndOfMonth()), s.balanceUntil(end), Graph.texts,
+            employer = s.settings.employerOn(month.atEndOfMonth())?.name,
+        )
         val bytes = if (pdf) report.pdf() else report.csv().toByteArray(Charsets.UTF_8)
         Graph.appContext.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            ?: error("Datei konnte nicht geöffnet werden")
+            ?: error(t(R.string.error_file_open))
     }
 
-    fun exportLocal(uri: Uri) = io("Export gespeichert") {
+    fun exportLocal(uri: Uri) = io(t(R.string.msg_export_saved)) {
         val bytes = Graph.backup.export()
         Graph.appContext.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            ?: error("Datei konnte nicht geöffnet werden")
+            ?: error(t(R.string.error_file_open))
     }
 
-    fun importLocal(uri: Uri) = io("Sicherung importiert") {
+    fun importLocal(uri: Uri) = io(t(R.string.msg_import_done)) {
         val bytes = Graph.appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Datei konnte nicht gelesen werden")
+            ?: error(t(R.string.error_file_read))
         Graph.backup.import(bytes)
     }
 }

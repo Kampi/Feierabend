@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,22 +94,26 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Warning, null)
-                    Text("Am ${formatDate(d)} wurde nicht ausgestempelt – tippen zum Korrigieren", Modifier.padding(start = 12.dp))
+                    Text(stringResource(R.string.today_missing_clock_out, formatDate(d)), Modifier.padding(start = 12.dp))
                 }
             }
         }
 
         // Legal and flextime warnings
-        val warnings = buildList {
+        val shortRestText = stringResource(R.string.today_warning_short_rest)
+        val tooLongText = stringResource(R.string.today_warning_over_10h)
+        val aboveText = stringResource(R.string.today_warning_flex_upper)
+        val belowText = stringResource(R.string.today_warning_flex_lower)
+        val warnings = buildList<String> {
             WorkRules.shortRestOn(s.data.work, today.toEpochDay())?.let {
-                add("Nur ${formatHm(it)} h Ruhezeit vor heute. Vorgeschrieben sind 11 Stunden zwischen zwei Arbeitstagen.")
+                add(shortRestText.format(formatHm(it)))
             }
             if (day.netWorkMinutes > WorkRules.MAX_WORK_MINUTES) {
-                add("Mehr als 10 Stunden gearbeitet. Das ist gesetzlich nur in Ausnahmen erlaubt.")
+                add(tooLongText)
             }
             when (WorkRules.crossedFlexLimit(balance, s.settings)) {
-                WorkRules.FlexLimit.UPPER -> add("Gleitzeitkonto über deiner Grenze von +${formatHm(s.settings.flexUpperLimitMinutes!!)}.")
-                WorkRules.FlexLimit.LOWER -> add("Gleitzeitkonto unter deiner Grenze von −${formatHm(s.settings.flexLowerLimitMinutes!!)}.")
+                WorkRules.FlexLimit.UPPER -> add(aboveText.format(formatHm(s.settings.flexUpperLimitMinutes!!)))
+                WorkRules.FlexLimit.LOWER -> add(belowText.format(formatHm(s.settings.flexLowerLimitMinutes!!)))
                 null -> Unit
             }
         }
@@ -126,11 +132,12 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
         // Status
         SectionCard {
             val statusText = when (clock) {
-                ClockState.OFF -> if (day.grossMinutes > 0) "Feierabend" else "Noch nicht eingestempelt"
-                ClockState.WORKING -> "Bei der Arbeit seit ${s.openWork?.start?.let(::formatTime)}"
+                ClockState.OFF -> stringResource(if (day.grossMinutes > 0) R.string.status_done else R.string.status_not_clocked_in)
+                ClockState.WORKING -> stringResource(R.string.status_working_since, s.openWork?.start?.let(::formatTime) ?: "–")
                 ClockState.ON_BREAK -> {
                     val b = s.activeBreak
-                    if (b?.end != null) "Pause bis ${formatTime(b.end)}" else "Pause seit ${b?.start?.let(::formatTime)}"
+                    if (b?.end != null) stringResource(R.string.status_break_until, formatTime(b.end))
+                    else stringResource(R.string.status_break_since, b?.start?.let(::formatTime) ?: "–")
                 }
             }
             Text(statusText, style = MaterialTheme.typography.titleMedium)
@@ -139,22 +146,24 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Light,
             )
-            Text("von ${formatHm(day.targetMinutes)} h gearbeitet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.today_of_target_worked, formatHm(day.targetMinutes)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (clock != ClockState.OFF) {
                 when (val left = WorkRules.minutesUntilTarget(day, s.calc)) {
                     null -> Unit
-                    0 -> Text("Soll erreicht – du kannst Feierabend machen ✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    0 -> Text(stringResource(R.string.today_target_reached), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     else -> Text(
-                        (if (clock == ClockState.ON_BREAK) "Nach der Pause: Feierabend um " else "Feierabend um ") +
+                        stringResource(
+                            if (clock == ClockState.ON_BREAK) R.string.today_done_at_after_break else R.string.today_done_at,
                             formatTime(s.now + left * 60_000L),
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
-            day.holiday?.let { Text("🎉 ${it.name}") }
+            day.holiday?.let { Text("🎉 " + stringResource(it.name)) }
             day.absences.forEach { a ->
-                Text("• ${a.type.label}" + if (a.fraction < 1.0) " (halber Tag)" else "")
+                Text("• " + stringResource(a.type.label) + if (a.fraction < 1.0) " " + stringResource(R.string.half_day_suffix) else "")
             }
         }
 
@@ -166,7 +175,7 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
                 modifier = Modifier.weight(1f).height(64.dp),
                 contentPadding = ClockButtonPadding,
             ) {
-                ClockButtonContent(Icons.AutoMirrored.Filled.Login, "Kommen")
+                ClockButtonContent(Icons.AutoMirrored.Filled.Login, stringResource(R.string.clock_in))
             }
             FilledTonalButton(
                 onClick = vm::toggleBreak,
@@ -175,9 +184,9 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
                 contentPadding = ClockButtonPadding,
             ) {
                 if (clock == ClockState.ON_BREAK) {
-                    ClockButtonContent(Icons.Filled.PlayArrow, "Weiter")
+                    ClockButtonContent(Icons.Filled.PlayArrow, stringResource(R.string.resume))
                 } else {
-                    ClockButtonContent(Icons.Filled.Coffee, "Pause")
+                    ClockButtonContent(Icons.Filled.Coffee, stringResource(R.string.break_label))
                 }
             }
             Button(
@@ -187,18 +196,18 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
                 modifier = Modifier.weight(1f).height(64.dp),
                 contentPadding = ClockButtonPadding,
             ) {
-                ClockButtonContent(Icons.AutoMirrored.Filled.Logout, "Gehen")
+                ClockButtonContent(Icons.AutoMirrored.Filled.Logout, stringResource(R.string.clock_out))
             }
         }
 
-        SectionCard("Heute") {
-            DayFigures(day, balanceLabel = "Saldo heute", balance = balance)
+        SectionCard(stringResource(R.string.tab_today)) {
+            DayFigures(day, balanceLabel = stringResource(R.string.balance_today), balance = balance)
         }
 
         // Week overview
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val week = s.days(monday, monday.plusDays(6))
-        SectionCard("Diese Woche") {
+        SectionCard(stringResource(R.string.this_week)) {
             week.forEach { d ->
                 Row(
                     Modifier.fillMaxWidth().clickable { openDay(d.date) }.padding(vertical = 2.dp),
@@ -213,10 +222,10 @@ fun TodayScreen(vm: AppViewModel, openDay: (LocalDate) -> Unit) {
                 }
             }
             HorizontalDivider()
-            LabelBalance("Saldo diese Woche", week.sumOf { it.balanceMinutes }, bold = true)
+            LabelBalance(stringResource(R.string.balance_this_week), week.sumOf { it.balanceMinutes }, bold = true)
         }
         OutlinedButton(onClick = { openDay(today) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Heute bearbeiten")
+            Text(stringResource(R.string.edit_today))
         }
     }
 }

@@ -11,6 +11,11 @@
 
 package de.kampi.feierabend.ui
 
+import de.kampi.feierabend.ui.screens.SettingsPage
+import de.kampi.feierabend.ui.screens.SettingsPageScreen
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
+import androidx.annotation.StringRes
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -68,13 +73,15 @@ import java.time.LocalDate
 /** Sub-screen of the settings. */
 private const val BACKUP_ROUTE = "settings/backup"
 private const val ABOUT_ROUTE = "settings/about"
+private const val FLEX_ROUTE = "settings/flex"
+private const val REMINDERS_ROUTE = "settings/reminders"
 private const val LICENSE_ROUTE = "settings/about/license"
 
-private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    TODAY("today", "Heute", Icons.Filled.Schedule),
-    MONTH("month", "Monat", Icons.Filled.CalendarMonth),
-    ABSENCE("absence", "Abwesenheit", Icons.Filled.BeachAccess),
-    SETTINGS("settings", "Einstellungen", Icons.Filled.Settings),
+private enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector) {
+    TODAY("today", R.string.tab_today, Icons.Filled.Schedule),
+    MONTH("month", R.string.tab_month, Icons.Filled.CalendarMonth),
+    ABSENCE("absence", R.string.tab_absence, Icons.Filled.BeachAccess),
+    SETTINGS("settings", R.string.tab_settings, Icons.Filled.Settings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -154,7 +161,7 @@ private fun AppRoot(vm: AppViewModel = viewModel()) {
                         },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         // One line also with a larger display size; "Einstellungen" would wrap otherwise
-                        label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(tab.label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     )
                 }
             }
@@ -165,10 +172,18 @@ private fun AppRoot(vm: AppViewModel = viewModel()) {
             composable(Tab.MONTH.route) { MonthScreen(vm, openDay) }
             composable(Tab.ABSENCE.route) { AbsenceScreen(vm) }
             composable(Tab.SETTINGS.route) {
-                SettingsScreen(vm, openBackup = { nav.navigate(BACKUP_ROUTE) }, openAbout = { nav.navigate(ABOUT_ROUTE) })
+                SettingsScreen(
+                    vm,
+                    openBackup = { nav.navigate(BACKUP_ROUTE) },
+                    openAbout = { nav.navigate(ABOUT_ROUTE) },
+                    openFlex = { nav.navigate(FLEX_ROUTE) },
+                    openReminders = { nav.navigate(REMINDERS_ROUTE) },
+                )
             }
             composable(ABOUT_ROUTE) { AboutScreen(onBack = { nav.popBackStack() }, openLicense = { nav.navigate(LICENSE_ROUTE) }) }
             composable(LICENSE_ROUTE) { LicenseScreen(onBack = { nav.popBackStack() }) }
+            composable(FLEX_ROUTE) { SettingsPageScreen(vm, SettingsPage.FLEX, onBack = { nav.popBackStack() }) }
+            composable(REMINDERS_ROUTE) { SettingsPageScreen(vm, SettingsPage.REMINDERS, onBack = { nav.popBackStack() }) }
             composable(BACKUP_ROUTE) { BackupScreen(vm, onBack = { nav.popBackStack() }) }
             composable(
                 "day/{epochDay}",

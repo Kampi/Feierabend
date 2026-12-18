@@ -11,6 +11,8 @@
 
 package de.kampi.feierabend.domain
 
+import java.time.Instant
+import java.time.YearMonth
 import de.kampi.feierabend.data.Absence
 import de.kampi.feierabend.data.BreakInterval
 import de.kampi.feierabend.data.WorkInterval
@@ -113,8 +115,10 @@ class TimeCalculator(
     ): DaySummary {
         val base = settings.baseTarget(date)
         val holidayFraction = holiday?.fraction ?: 0.0
-        // Days before tracking start count only once something is booked on them
-        val tracked = !date.isBefore(settings.trackingStart) || work.isNotEmpty() || absences.isNotEmpty()
+        // Days before tracking start count only once something is booked on them,
+        // and not at all when tracking starts with a new employer
+        val tracked = !date.isBefore(settings.countsFrom) ||
+            (settings.employmentStart == null && (work.isNotEmpty() || absences.isNotEmpty()))
         val target = if (tracked) (base * (1.0 - holidayFraction)).roundToInt() else 0
 
         val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -220,9 +224,47 @@ class TimeCalculator(
         absences: List<Absence>,
         now: Long = System.currentTimeMillis(),
     ): Int {
-        val earliest = listOfNotNull(work.minOfOrNull { it.date }, absences.minOfOrNull { it.date }).minOrNull()
-        val from = earliest?.let { minOf(LocalDate.ofEpochDay(it), settings.trackingStart) } ?: settings.trackingStart
-        return settings.initialBalanceMinutes + summarize(from, until, work, breaks, absences, now).sumOf { it.balanceMinutes }
+        return balanceRun(until, work, breaks, absences, now).first
+    }
+
+    /** Minutes cut off at the end of [month] because the balance was above the upper limit. */
+    fun cappedMinutes(
+        month: YearMonth,
+        work: List<WorkInterval>,
+        breaks: List<BreakInterval>,
+        absences: List<Absence>,
+        now: Long = System.currentTimeMillis(),
+    ): Int = balanceRun(month.atEndOfMonth(), work, breaks, absences, now).second[month] ?: 0
+
+    /** Balance at the end of [until] and the minutes capped per month on the way there. */
+    private fun balanceRun(
+        until: LocalDate,
+        work: List<WorkInterval>,
+        breaks: List<BreakInterval>,
+        absences: List<Absence>,
+        now: Long,
+    ): Pair<Int, Map<YearMonth, Int>> {
+        val from = settings.employmentStart ?: run {
+            val earliest = listOfNotNull(work.minOfOrNull { it.date }, absences.minOfOrNull { it.date }).minOrNull()
+            earliest?.let { minOf(LocalDate.ofEpochDay(it), settings.trackingStart) } ?: settings.trackingStart
+        }
+        val days = summarize(from, until, work, breaks, absences, now)
+        val limit = settings.flexUpperLimitMinutes?.takeIf { settings.capAtUpperLimit }
+        if (limit == null) return (settings.initialBalanceMinutes + days.sumOf { it.balanceMinutes }) to emptyMap()
+
+        // Cap at the end of every month that is over, like the employer's time system does
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val capped = HashMap<YearMonth, Int>()
+        var balance = settings.initialBalanceMinutes
+        for (d in days) {
+            balance += d.balanceMinutes
+            val monthEnd = d.date.lengthOfMonth() == d.date.dayOfMonth
+            if (monthEnd && d.date.isBefore(today) && balance > limit) {
+                capped[YearMonth.from(d.date)] = balance - limit
+                balance = limit
+            }
+        }
+        return balance to capped
     }
 
     fun vacationAccount(
@@ -230,7 +272,7 @@ class TimeCalculator(
         absences: List<Absence>,
         today: LocalDate = LocalDate.now(zone),
     ): VacationAccount {
-        val startYear = settings.trackingStart.year
+        val startYear = settings.countsFrom.year
         if (year < startYear) {
             val (taken, planned) = vacationUsage(year, absences, today)
             return VacationAccount(year, 0.0, 0.0, taken, planned)
@@ -241,7 +283,7 @@ class TimeCalculator(
             val (taken, planned) = vacationUsage(y, absences, today)
             val account = VacationAccount(
                 year = y,
-                entitlement = settings.vacationDaysPerYear,
+                entitlement = entitlement(y),
                 carryOver = if (y == startYear || settings.autoCarryOverVacation) carry else 0.0,
                 taken = taken,
                 planned = planned,
@@ -250,6 +292,18 @@ class TimeCalculator(
             carry = if (settings.autoCarryOverVacation) max(0.0, account.remaining) else 0.0
             y++
         }
+    }
+
+    /**
+     * Vacation entitlement of [year]. With a new employer, the first year counts only the full
+     * months from the start (German BUrlG §5): starting on 1 September gives 4/12.
+     */
+    private fun entitlement(year: Int): Double {
+        val start = settings.employmentStart
+        if (start == null || year != start.year) return settings.vacationDaysPerYear
+        val firstFullMonth = if (start.dayOfMonth == 1) start.monthValue else start.monthValue + 1
+        val months = (13 - firstFullMonth).coerceIn(0, 12)
+        return Math.round(settings.vacationDaysPerYear * months / 12.0 * 100) / 100.0
     }
 
     private fun vacationUsage(year: Int, absences: List<Absence>, today: LocalDate): Pair<Double, Double> {
@@ -262,6 +316,7 @@ class TimeCalculator(
             .forEach { a ->
                 val d = LocalDate.ofEpochDay(a.date)
                 if (d.year != year || settings.baseTarget(d) == 0) return@forEach
+                if (settings.employmentStart?.let { d.isBefore(it) } == true) return@forEach
                 val used = a.fraction * (1.0 - (holidays[d]?.fraction ?: 0.0))
                 if (d.isAfter(today)) planned += used else taken += used
             }

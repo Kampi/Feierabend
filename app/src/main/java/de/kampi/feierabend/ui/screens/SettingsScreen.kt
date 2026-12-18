@@ -11,6 +11,19 @@
 
 package de.kampi.feierabend.ui.screens
 
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import de.kampi.feierabend.domain.Employer
+import de.kampi.feierabend.ui.formatDate
+import java.time.LocalDate
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.stringResource
+import de.kampi.feierabend.R
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -68,9 +81,53 @@ import de.kampi.feierabend.ui.formatDays
 import de.kampi.feierabend.ui.formatHm
 import de.kampi.feierabend.ui.formatSigned
 import de.kampi.feierabend.ui.parseHm
+import androidx.compose.foundation.layout.Spacer
+import java.time.DayOfWeek
+import java.util.Locale
+
+enum class SettingsPage { MAIN, FLEX, REMINDERS }
+
+/** A part of the settings on its own screen, with its own save button. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsPageScreen(vm: AppViewModel, page: SettingsPage, onBack: () -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(if (page == SettingsPage.FLEX) R.string.flex_balance else R.string.reminder_channel)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+        )
+        val s = state ?: return@Column
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            WorkSettingsEditor(s.settings, page, onSave = vm::saveSettings)
+        }
+    }
+}
+
+/** One line on the settings screen: current employer and balance limits. */
+@Composable
+private fun flexSummary(w: WorkSettings): String {
+    val employer = w.employerOn(java.time.LocalDate.now())
+    val start = stringResource(R.string.flex_summary_since, formatDate(w.countsFrom))
+    return if (employer != null) "${employer.name} · $start" else start
+}
+
+/** One line on the settings screen: which reminders are on. */
+@Composable
+private fun reminderSummary(r: Reminders): String {
+    val on = listOfNotNull(
+        stringResource(R.string.reminder_summary_break).takeIf { r.breakDue },
+        stringResource(R.string.reminder_summary_max).takeIf { r.maxHours },
+        stringResource(R.string.reminder_summary_still_in).takeIf { r.stillClockedIn },
+    )
+    return if (on.isEmpty()) stringResource(R.string.reminder_summary_off) else on.joinToString(" · ")
+}
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, openBackup: () -> Unit, openAbout: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, openBackup: () -> Unit, openAbout: () -> Unit, openFlex: () -> Unit, openReminders: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val dav by vm.webDav.collectAsStateWithLifecycle()
     val s = state ?: run {
@@ -81,25 +138,84 @@ fun SettingsScreen(vm: AppViewModel, openBackup: () -> Unit, openAbout: () -> Un
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        WorkSettingsEditor(s.settings, onSave = vm::saveSettings)
+        WorkSettingsEditor(s.settings, SettingsPage.MAIN, onSave = vm::saveSettings)
+        SubMenuCard(
+            Icons.Outlined.AccountBalanceWallet,
+            stringResource(R.string.flex_balance),
+            flexSummary(s.settings),
+            onClick = openFlex,
+        )
+        SubMenuCard(
+            Icons.Outlined.NotificationsActive,
+            stringResource(R.string.reminder_channel),
+            reminderSummary(s.settings.reminders),
+            onClick = openReminders,
+        )
         SubMenuCard(
             Icons.Outlined.Backup,
-            "Backup & Wiederherstellung",
+            stringResource(R.string.backup_title),
             backupSummary(dav),
             onClick = openBackup,
         )
-        SubMenuCard(Icons.Outlined.Info, "Über Feierabend", "Version, Lizenz und Quellcode", onClick = openAbout)
+        SubMenuCard(Icons.Outlined.Info, stringResource(R.string.about_title), stringResource(R.string.about_summary), onClick = openAbout)
     }
 }
 
 /** One line on the settings screen: where the backups go and how often. */
+@Composable
 private fun backupSummary(dav: WebDavConfig): String {
-    if (!dav.isConfigured) return "Noch nicht eingerichtet – sichere deine Daten auf deinem Server oder als Datei"
-    val server = runCatching { java.net.URI(dav.url.trim()).host }.getOrNull()?.removePrefix("www.") ?: "deinem Server"
+    if (!dav.isConfigured) return stringResource(R.string.backup_summary_not_set_up)
+    val server = runCatching { java.net.URI(dav.url.trim()).host }.getOrNull()?.removePrefix("www.")
+        ?: stringResource(R.string.backup_summary_your_server)
     return when (dav.interval) {
-        AutoBackupInterval.OFF -> "Auf $server · nur wenn du es startest"
-        AutoBackupInterval.DAILY -> "Jeden Tag automatisch auf $server"
-        AutoBackupInterval.WEEKLY -> "Jede Woche automatisch auf $server"
+        AutoBackupInterval.OFF -> stringResource(R.string.backup_summary_manual, server)
+        AutoBackupInterval.DAILY -> stringResource(R.string.backup_summary_daily, server)
+        AutoBackupInterval.WEEKLY -> stringResource(R.string.backup_summary_weekly, server)
+    }
+}
+
+/** Employers with their first day; the newest one decides from when balance and vacation count. */
+@Composable
+private fun EmployersCard(employers: List<Employer>, onChange: (List<Employer>) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    SectionCard(stringResource(R.string.employers)) {
+        if (employers.isEmpty()) {
+            Text(stringResource(R.string.employers_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        employers.sortedByDescending { it.start }.forEach { e ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.employer_since, formatDate(e.start)), style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = { onChange(employers - e) }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete)) }
+            }
+        }
+        OutlinedButton(onClick = { adding = true }) {
+            Icon(Icons.Filled.Add, null); Text(" " + stringResource(R.string.employer_add))
+        }
+        Text(stringResource(R.string.employers_hint), style = MaterialTheme.typography.bodySmall)
+    }
+    if (adding) {
+        var name by remember { mutableStateOf("") }
+        var start by remember { mutableStateOf(LocalDate.now()) }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(stringResource(R.string.employer_add)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.employer_name)) }, singleLine = true)
+                    DateButton(stringResource(R.string.employer_first_day), start, Modifier.fillMaxWidth()) { start = it }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onChange(employers + Employer(name.trim(), start)); adding = false },
+                    enabled = name.isNotBlank(),
+                ) { Text(stringResource(R.string.add)) }
+            },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 
@@ -128,14 +244,19 @@ private object F {
     const val FLEX_LOWER = "flexLower"
     fun breakPreset(i: Int) = "breakPreset_$i"
     const val DAILY_TARGET = "dailyTarget"
+    fun dayTarget(d: DayOfWeek) = "target_${d.name}"
 }
 
 @Composable
-private fun WorkSettingsEditor(saved: WorkSettings, onSave: (WorkSettings) -> Unit) {
+private fun WorkSettingsEditor(saved: WorkSettings, page: SettingsPage, onSave: (WorkSettings) -> Unit) {
     var draft by remember(saved) { mutableStateOf(saved) }
+    // Separate target per weekday, e.g. a shorter Friday or a four-day week
+    val savedDaily = saved.dailyTargetMinutes.values.firstOrNull { it > 0 } ?: 0
+    var perDay by remember(saved) { mutableStateOf(saved.dailyTargetMinutes != WorkSettings.workweek(savedDaily)) }
     val texts = remember(saved) {
         mutableStateMapOf<String, String>().apply {
-            put(F.DAILY_TARGET, formatHm(saved.dailyTargetMinutes.values.firstOrNull { it > 0 } ?: 0))
+            put(F.DAILY_TARGET, formatHm(savedDaily))
+            DayOfWeek.entries.forEach { d -> put(F.dayTarget(d), saved.dailyTargetMinutes[d]?.takeIf { it > 0 }?.let(::formatHm) ?: "") }
             put(F.AUTO_BREAK_MIN, saved.autoBreakMinutes.toString())
             put(F.AUTO_BREAK_THRESHOLD, formatHm(saved.autoBreakThresholdMinutes))
             put(F.VACATION_DAYS, formatDays(saved.vacationDaysPerYear))
@@ -157,9 +278,17 @@ private fun WorkSettingsEditor(saved: WorkSettings, onSave: (WorkSettings) -> Un
 
     // Build the result from text fields + draft (null = invalid input)
     val result: WorkSettings? = run {
-        val daily = parseHm(texts[F.DAILY_TARGET] ?: "")?.takeIf { it in 0..24 * 60 } ?: return@run null
+        fun target(key: String): Int? {
+            val t = texts[key]?.trim().orEmpty()
+            return if (t.isEmpty()) 0 else parseHm(t)?.takeIf { it in 0..24 * 60 }
+        }
+        val targets = if (perDay) {
+            DayOfWeek.entries.associateWith { target(F.dayTarget(it)) ?: return@run null }
+        } else {
+            WorkSettings.workweek(parseHm(texts[F.DAILY_TARGET] ?: "")?.takeIf { it in 0..24 * 60 } ?: return@run null)
+        }
         draft.copy(
-            dailyTargetMinutes = WorkSettings.workweek(daily),
+            dailyTargetMinutes = targets,
             autoBreakMinutes = texts[F.AUTO_BREAK_MIN]?.trim()?.toIntOrNull() ?: return@run null,
             autoBreakThresholdMinutes = parseHm(texts[F.AUTO_BREAK_THRESHOLD] ?: "") ?: return@run null,
             vacationDaysPerYear = dbl(F.VACATION_DAYS) ?: return@run null,
@@ -187,140 +316,169 @@ private fun WorkSettingsEditor(saved: WorkSettings, onSave: (WorkSettings) -> Un
         )
     }
 
-    SectionCard("Arbeitszeit") {
-        field(F.DAILY_TARGET, "Stunden pro Tag (h:mm)", Modifier.fillMaxWidth())
-        val weekly = result?.dailyTargetMinutes?.values?.sum()
-        Text(
-            "Gilt für Montag bis Freitag, ohne Pause gerechnet – macht ${weekly?.let(::formatHm) ?: "–"} h pro Woche. " +
-                "Ein Gleittag zieht genau diese Zeit vom Gleitzeitkonto ab.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-
-    SectionCard("Feiertage") {
-        var expanded by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Bundesland: ${draft.holidayOptions.state.displayName}")
+    if (page == SettingsPage.MAIN) {
+        SectionCard(stringResource(R.string.work_time)) {
+            SwitchRow(stringResource(R.string.settings_target_per_day), perDay) { on ->
+                if (on) {
+                    // Start from the common value, so only the different days need changing
+                    val common = texts[F.DAILY_TARGET].orEmpty()
+                    DayOfWeek.entries.forEach { d ->
+                        texts[F.dayTarget(d)] = if (d == DayOfWeek.SATURDAY || d == DayOfWeek.SUNDAY) "" else common
+                    }
+                } else {
+                    texts[F.DAILY_TARGET] = DayOfWeek.entries.firstNotNullOfOrNull { d -> texts[F.dayTarget(d)]?.takeIf { it.isNotBlank() } } ?: ""
+                }
+                perDay = on
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                FederalState.entries.forEach { st ->
-                    DropdownMenuItem(
-                        text = { Text(st.displayName) },
-                        onClick = {
-                            draft = draft.copy(holidayOptions = draft.holidayOptions.copy(state = st))
-                            expanded = false
-                        },
-                    )
+            if (perDay) {
+                DayOfWeek.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { d -> field(F.dayTarget(d), d.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()), Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                field(F.DAILY_TARGET, stringResource(R.string.settings_hours_per_day), Modifier.fillMaxWidth())
+            }
+            val weekly = result?.dailyTargetMinutes?.values?.sum()
+            Text(
+                stringResource(
+                    if (perDay) R.string.settings_target_hint_per_day else R.string.settings_target_hint_workweek,
+                    weekly?.let(::formatHm) ?: "–",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        SectionCard(stringResource(R.string.settings_holidays)) {
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_state, stringResource(draft.holidayOptions.state.displayName)))
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    FederalState.entries.forEach { st ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(st.displayName)) },
+                            onClick = {
+                                draft = draft.copy(holidayOptions = draft.holidayOptions.copy(state = st))
+                                expanded = false
+                            },
+                        )
+                    }
+                }
+            }
+            val h = draft.holidayOptions
+            SwitchRow(stringResource(R.string.settings_half_christmas_eve), h.halfDayChristmasEve) {
+                draft = draft.copy(holidayOptions = h.copy(halfDayChristmasEve = it))
+            }
+            SwitchRow(stringResource(R.string.settings_half_new_years_eve), h.halfDayNewYearsEve) {
+                draft = draft.copy(holidayOptions = h.copy(halfDayNewYearsEve = it))
+            }
+            if (h.state == FederalState.BY) {
+                SwitchRow(stringResource(R.string.settings_assumption), h.assumptionBavaria) {
+                    draft = draft.copy(holidayOptions = h.copy(assumptionBavaria = it))
+                }
+                SwitchRow(stringResource(R.string.holiday_augsburg_peace), h.augsburgPeaceFestival) {
+                    draft = draft.copy(holidayOptions = h.copy(augsburgPeaceFestival = it))
+                }
+            }
+            if (h.state == FederalState.SN || h.state == FederalState.TH) {
+                SwitchRow(stringResource(R.string.settings_corpus_christi_regional), h.corpusChristiRegional) {
+                    draft = draft.copy(holidayOptions = h.copy(corpusChristiRegional = it))
                 }
             }
         }
-        val h = draft.holidayOptions
-        SwitchRow("Heiligabend als halber Tag", h.halfDayChristmasEve) {
-            draft = draft.copy(holidayOptions = h.copy(halfDayChristmasEve = it))
-        }
-        SwitchRow("Silvester als halber Tag", h.halfDayNewYearsEve) {
-            draft = draft.copy(holidayOptions = h.copy(halfDayNewYearsEve = it))
-        }
-        if (h.state == FederalState.BY) {
-            SwitchRow("Mariä Himmelfahrt (kath. Gemeinde)", h.assumptionBavaria) {
-                draft = draft.copy(holidayOptions = h.copy(assumptionBavaria = it))
-            }
-            SwitchRow("Augsburger Friedensfest", h.augsburgPeaceFestival) {
-                draft = draft.copy(holidayOptions = h.copy(augsburgPeaceFestival = it))
-            }
-        }
-        if (h.state == FederalState.SN || h.state == FederalState.TH) {
-            SwitchRow("Fronleichnam (regional)", h.corpusChristiRegional) {
-                draft = draft.copy(holidayOptions = h.copy(corpusChristiRegional = it))
-            }
-        }
-    }
 
-    SectionCard("Pausen") {
-        Text("Pause automatisch abziehen", style = MaterialTheme.typography.labelLarge)
-        AutoBreakMode.entries.forEach { m ->
-            RadioRow(m.label, draft.autoBreakMode == m) { draft = draft.copy(autoBreakMode = m) }
-        }
-        if (draft.autoBreakMode == AutoBreakMode.FIXED) {
+        SectionCard(stringResource(R.string.day_breaks)) {
+            Text(stringResource(R.string.settings_auto_break), style = MaterialTheme.typography.labelLarge)
+            AutoBreakMode.entries.forEach { m ->
+                RadioRow(stringResource(m.label), draft.autoBreakMode == m) { draft = draft.copy(autoBreakMode = m) }
+            }
+            if (draft.autoBreakMode == AutoBreakMode.FIXED) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    field(F.AUTO_BREAK_MIN, stringResource(R.string.settings_break_min), Modifier.weight(1f), KeyboardType.Number)
+                    field(F.AUTO_BREAK_THRESHOLD, stringResource(R.string.settings_break_threshold), Modifier.weight(1f))
+                }
+            }
+            Text(
+                when (draft.autoBreakMode) {
+                    AutoBreakMode.OFF -> stringResource(R.string.settings_auto_break_off_hint)
+                    AutoBreakMode.FIXED -> stringResource(R.string.settings_auto_break_fixed_hint)
+                    AutoBreakMode.LEGAL -> stringResource(R.string.settings_auto_break_legal_hint)
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            HorizontalDivider()
+            Text(stringResource(R.string.settings_break_presets), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                field(F.AUTO_BREAK_MIN, "Pause (min)", Modifier.weight(1f), KeyboardType.Number)
-                field(F.AUTO_BREAK_THRESHOLD, "ab Arbeitszeit (h:mm)", Modifier.weight(1f))
+                repeat(WorkSettings.MAX_BREAK_PRESETS) { i ->
+                    field(F.breakPreset(i), stringResource(R.string.settings_break_preset_n, i + 1), Modifier.weight(1f), KeyboardType.Number)
+                }
+            }
+            Text(
+                stringResource(R.string.settings_break_presets_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        SectionCard(stringResource(R.string.settings_business_trips)) {
+            SwitchRow(stringResource(R.string.settings_trip_credits_target), draft.businessTripCreditsTarget) {
+                draft = draft.copy(businessTripCreditsTarget = it)
             }
         }
-        Text(
-            when (draft.autoBreakMode) {
-                AutoBreakMode.OFF ->
-                    "Es wird nur die Pause abgezogen, die du stempelst oder beim Gehen auswählst."
-                AutoBreakMode.FIXED ->
-                    "Ab der eingestellten Anwesenheit wird immer mindestens diese Pause abgezogen – " +
-                        "auch wenn du weniger oder gar keine Pause gestempelt hast."
-                AutoBreakMode.LEGAL ->
-                    "Gesetzlich gilt: Ab 6 Stunden sind 30 min Pause Pflicht, ab 9 Stunden 45 min. " +
-                        "Hast du weniger Pause gestempelt, zieht die App trotzdem die Pflichtpause ab. " +
-                        "Beispiel: 7 Stunden da, 15 min Pause gestempelt → es werden 30 min abgezogen."
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
-        HorizontalDivider()
-        Text("Pausen-Auswahl beim Gehen (Minuten)", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(WorkSettings.MAX_BREAK_PRESETS) { i ->
-                field(F.breakPreset(i), "Auswahl ${i + 1}", Modifier.weight(1f), KeyboardType.Number)
+
+        SectionCard(stringResource(R.string.absence_vacation)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                field(F.VACATION_DAYS, stringResource(R.string.settings_vacation_days), Modifier.weight(1f), KeyboardType.Decimal)
+                field(F.VACATION_CARRY, stringResource(R.string.settings_vacation_carry), Modifier.weight(1f), KeyboardType.Decimal)
+            }
+            SwitchRow(stringResource(R.string.settings_vacation_auto_carry), draft.autoCarryOverVacation) {
+                draft = draft.copy(autoCarryOverVacation = it)
             }
         }
-        Text(
-            "Die kannst du beim Ausstempeln antippen. Leere Felder fallen weg.",
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 
-    SectionCard("Dienstreisen") {
-        SwitchRow("Ohne Stempeln trotzdem Sollzeit gutschreiben", draft.businessTripCreditsTarget) {
-            draft = draft.copy(businessTripCreditsTarget = it)
+    if (page == SettingsPage.FLEX) {
+        EmployersCard(draft.employers) { draft = draft.copy(employers = it.sortedBy { e -> e.start }) }
+
+        SectionCard(stringResource(R.string.flex_card)) {
+            DateButton(stringResource(R.string.settings_tracking_start), draft.trackingStart, Modifier.fillMaxWidth()) {
+                draft = draft.copy(trackingStart = it)
+            }
+            field(F.INITIAL_BALANCE, stringResource(R.string.settings_initial_balance), Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                field(F.FLEX_UPPER, stringResource(R.string.settings_flex_upper), Modifier.weight(1f))
+                field(F.FLEX_LOWER, stringResource(R.string.settings_flex_lower), Modifier.weight(1f))
+            }
+            Text(
+                stringResource(R.string.settings_flex_limits_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (result?.flexUpperLimitMinutes != null) {
+                SwitchRow(stringResource(R.string.settings_flex_cap), draft.capAtUpperLimit) { draft = draft.copy(capAtUpperLimit = it) }
+            }
         }
     }
 
-    SectionCard("Urlaub") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field(F.VACATION_DAYS, "Urlaubstage pro Jahr", Modifier.weight(1f), KeyboardType.Decimal)
-            field(F.VACATION_CARRY, "Rest im ersten Jahr", Modifier.weight(1f), KeyboardType.Decimal)
+    if (page == SettingsPage.REMINDERS) {
+        SectionCard {
+            val r = draft.reminders
+            Text(stringResource(R.string.settings_reminder_intro) + " …", style = MaterialTheme.typography.labelLarge)
+            SwitchRow(stringResource(R.string.settings_reminder_break), r.breakDue) {
+                draft = draft.copy(reminders = r.copy(breakDue = it))
+            }
+            SwitchRow(stringResource(R.string.settings_reminder_max), r.maxHours) {
+                draft = draft.copy(reminders = r.copy(maxHours = it))
+            }
+            SwitchRow(stringResource(R.string.settings_reminder_still_in, Reminders.STILL_CLOCKED_IN_HOUR), r.stillClockedIn) {
+                draft = draft.copy(reminders = r.copy(stillClockedIn = it))
+            }
+            Text(
+                stringResource(R.string.settings_reminder_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
-        SwitchRow("Resturlaub ins nächste Jahr mitnehmen", draft.autoCarryOverVacation) {
-            draft = draft.copy(autoCarryOverVacation = it)
-        }
-    }
-
-    SectionCard("Gleitzeitkonto") {
-        DateButton("Zeiterfassung ab", draft.trackingStart, Modifier.fillMaxWidth()) {
-            draft = draft.copy(trackingStart = it)
-        }
-        field(F.INITIAL_BALANCE, "Stand zum Start (z. B. +12:30 oder -3:00)", Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field(F.FLEX_UPPER, "Höchstens + (h:mm)", Modifier.weight(1f))
-            field(F.FLEX_LOWER, "Höchstens − (h:mm)", Modifier.weight(1f))
-        }
-        Text(
-            "Gehst du über diese Grenzen, warnt dich die App. Leer lassen, wenn es bei dir keine Grenzen gibt.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-
-    SectionCard("Erinnerungen") {
-        val r = draft.reminders
-        SwitchRow("Pause fällig (nach 6 Stunden ohne Pause)", r.breakDue) {
-            draft = draft.copy(reminders = r.copy(breakDue = it))
-        }
-        SwitchRow("Gleich 10 Stunden gearbeitet", r.maxHours) {
-            draft = draft.copy(reminders = r.copy(maxHours = it))
-        }
-        SwitchRow("Abends noch eingestempelt (ab ${Reminders.STILL_CLOCKED_IN_HOUR} Uhr)", r.stillClockedIn) {
-            draft = draft.copy(reminders = r.copy(stillClockedIn = it))
-        }
-        Text(
-            "Die App schaut etwa alle 15 Minuten nach. Eine Erinnerung kann also ein paar Minuten später kommen.",
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 
     Button(
@@ -328,7 +486,7 @@ private fun WorkSettingsEditor(saved: WorkSettings, onSave: (WorkSettings) -> Un
         enabled = dirty && result != null,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(if (result == null) "Da stimmt eine Eingabe nicht" else if (dirty) "Einstellungen speichern" else "Gespeichert")
+        Text(stringResource(if (result == null) R.string.settings_invalid else if (dirty) R.string.settings_save else R.string.settings_saved))
     }
 }
 
