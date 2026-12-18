@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+**Changed:**
+
+- Widget: smaller buttons, Kommen green and Gehen red, unavailable buttons grey
+- Widget: shorter texts so both lines fit next to the buttons
+
 ## [0.1.2] - 2026-12-18
 
 **Fixed:**
