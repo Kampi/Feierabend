@@ -110,8 +110,9 @@ fun SettingsPageScreen(vm: AppViewModel, page: SettingsPage, onBack: () -> Unit)
 /** One line on the settings screen: current employer and balance limits. */
 @Composable
 private fun flexSummary(w: WorkSettings): String {
-    val employer = w.employerOn(java.time.LocalDate.now())
-    val start = stringResource(R.string.flex_summary_since, formatDate(w.countsFrom))
+    val today = java.time.LocalDate.now()
+    val employer = w.employerOn(today)
+    val start = stringResource(R.string.flex_summary_since, formatDate(w.countsFromOn(today)))
     return if (employer != null) "${employer.name} · $start" else start
 }
 

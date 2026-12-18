@@ -12,6 +12,7 @@
 package de.kampi.feierabend.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import de.kampi.feierabend.data.Absence
 import de.kampi.feierabend.data.BreakInterval
@@ -197,6 +198,27 @@ class TimeCalculatorTest {
         // An employer that started before tracking began changes nothing
         val longTime = TimeCalculator(settings.copy(employers = listOf(Employer("Alt GmbH", LocalDate.of(2009, 1, 1)))), zone)
         assertEquals(30.0, longTime.vacationAccount(2026, emptyList(), LocalDate.of(2026, 12, 18)).entitlement, 0.0)
+        // Tracking started after the new employer: the first year is still pro rata
+        val lateStart = TimeCalculator(settings.copy(trackingStart = LocalDate.of(2026, 12, 18), employers = listOf(Employer("Neu GmbH", LocalDate.of(2026, 9, 1)))), zone)
+        assertEquals(10.0, lateStart.vacationAccount(2026, emptyList(), LocalDate.of(2026, 12, 18)).entitlement, 0.0)
+        // A day of the old employer keeps its target in the day view
+        assertEquals(settings.baseTarget(old), c.summarizeDay(old, null, work, emptyList(), emptyList(), farFuture).targetMinutes)
+    }
+
+    @Test
+    fun futureEmployerDoesNotCountYet() {
+        val s = settings.copy(
+            trackingStart = LocalDate.of(2026, 9, 1),
+            employers = listOf(Employer("Alt GmbH", LocalDate.of(2026, 9, 1)), Employer("Neu GmbH", LocalDate.of(2027, 1, 1))),
+        )
+        val c = TimeCalculator(s, zone)
+        val dec = LocalDate.of(2026, 12, 18)
+        val work = listOf(WorkInterval(1, LocalDate.of(2026, 9, 1).toEpochDay(), at(LocalDate.of(2026, 9, 1), 7), at(LocalDate.of(2026, 9, 1), 18)))
+        val withWork = c.balance(dec, work, emptyList(), emptyList(), farFuture)
+        val without = c.balance(dec, emptyList(), emptyList(), emptyList(), farFuture)
+        assertTrue(withWork > without) // September still counts in December
+        assertEquals(10.0, c.vacationAccount(2026, emptyList(), dec).entitlement, 0.0) // the current employer started in September
+        assertEquals(30.0, c.vacationAccount(2027, emptyList(), LocalDate.of(2027, 1, 5)).entitlement, 0.0) // 1 January: full year
     }
 
     @Test

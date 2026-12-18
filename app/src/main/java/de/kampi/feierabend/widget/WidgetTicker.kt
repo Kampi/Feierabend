@@ -45,7 +45,9 @@ object WidgetTicker {
     fun start(context: Context) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val pi = pendingIntent(context, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
-        // First tick at the next full minute, so the widget changes together with the clock
+        // First tick at the next full minute, so the widget changes together with the clock.
+        // Repeating alarms are inexact: Android may deliver a tick up to about 45 s late. Exact
+        // alarms would need SCHEDULE_EXACT_ALARM, which Android 14 denies by default.
         val toNextMinute = INTERVAL - System.currentTimeMillis() % INTERVAL
         alarms.setRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + toNextMinute, INTERVAL, pi)
     }

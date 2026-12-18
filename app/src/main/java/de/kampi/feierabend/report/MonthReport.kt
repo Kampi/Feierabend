@@ -104,7 +104,7 @@ class MonthReport(
             appendLine(listOf(r.date, r.weekday, r.from, r.to, r.pause, r.worked, r.target, r.balance, quote(r.note)).joinToString(";"))
         }
         appendLine()
-        employer?.let { appendLine("${texts.get(R.string.employers)};$it") }
+        employer?.let { appendLine("${texts.get(R.string.employers)};${quote(it)}") }
         totals.forEach { (k, v) -> appendLine("$k;$v") }
     }
 

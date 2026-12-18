@@ -115,10 +115,9 @@ class TimeCalculator(
     ): DaySummary {
         val base = settings.baseTarget(date)
         val holidayFraction = holiday?.fraction ?: 0.0
-        // Days before tracking start count only once something is booked on them,
-        // and not at all when tracking starts with a new employer
-        val tracked = !date.isBefore(settings.countsFrom) ||
-            (settings.employmentStart == null && (work.isNotEmpty() || absences.isNotEmpty()))
+        // Days before tracking start count only once something is booked on them. Days of an
+        // earlier employer keep their target: only the balance run starts over (see balanceRun).
+        val tracked = !date.isBefore(settings.trackingStart) || work.isNotEmpty() || absences.isNotEmpty()
         val target = if (tracked) (base * (1.0 - holidayFraction)).roundToInt() else 0
 
         val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -244,7 +243,7 @@ class TimeCalculator(
         absences: List<Absence>,
         now: Long,
     ): Pair<Int, Map<YearMonth, Int>> {
-        val from = settings.employmentStart ?: run {
+        val from = settings.employmentStartOn(until) ?: run {
             val earliest = listOfNotNull(work.minOfOrNull { it.date }, absences.minOfOrNull { it.date }).minOrNull()
             earliest?.let { minOf(LocalDate.ofEpochDay(it), settings.trackingStart) } ?: settings.trackingStart
         }
@@ -272,18 +271,21 @@ class TimeCalculator(
         absences: List<Absence>,
         today: LocalDate = LocalDate.now(zone),
     ): VacationAccount {
-        val startYear = settings.countsFrom.year
+        // The employer at the end of the year decides: with a new one, its first year is pro rata
+        // and earlier years no longer count, even if tracking started later
+        val start = settings.employerOn(LocalDate.of(year, 12, 31))?.start
+        val startYear = maxOf(settings.trackingStart.year, start?.year ?: Int.MIN_VALUE)
         if (year < startYear) {
-            val (taken, planned) = vacationUsage(year, absences, today)
+            val (taken, planned) = vacationUsage(year, absences, today, null)
             return VacationAccount(year, 0.0, 0.0, taken, planned)
         }
         var carry = settings.vacationCarryOverDays
         var y = startYear
         while (true) {
-            val (taken, planned) = vacationUsage(y, absences, today)
+            val (taken, planned) = vacationUsage(y, absences, today, start)
             val account = VacationAccount(
                 year = y,
-                entitlement = entitlement(y),
+                entitlement = entitlement(y, start),
                 carryOver = if (y == startYear || settings.autoCarryOverVacation) carry else 0.0,
                 taken = taken,
                 planned = planned,
@@ -298,15 +300,14 @@ class TimeCalculator(
      * Vacation entitlement of [year]. With a new employer, the first year counts only the full
      * months from the start (German BUrlG §5): starting on 1 September gives 4/12.
      */
-    private fun entitlement(year: Int): Double {
-        val start = settings.employmentStart
+    private fun entitlement(year: Int, start: LocalDate?): Double {
         if (start == null || year != start.year) return settings.vacationDaysPerYear
         val firstFullMonth = if (start.dayOfMonth == 1) start.monthValue else start.monthValue + 1
         val months = (13 - firstFullMonth).coerceIn(0, 12)
         return Math.round(settings.vacationDaysPerYear * months / 12.0 * 100) / 100.0
     }
 
-    private fun vacationUsage(year: Int, absences: List<Absence>, today: LocalDate): Pair<Double, Double> {
+    private fun vacationUsage(year: Int, absences: List<Absence>, today: LocalDate, employedFrom: LocalDate?): Pair<Double, Double> {
         val from = LocalDate.of(year, 1, 1)
         val to = LocalDate.of(year, 12, 31)
         val holidays = Holidays.forRange(from, to, settings.holidayOptions)
@@ -316,7 +317,7 @@ class TimeCalculator(
             .forEach { a ->
                 val d = LocalDate.ofEpochDay(a.date)
                 if (d.year != year || settings.baseTarget(d) == 0) return@forEach
-                if (settings.employmentStart?.let { d.isBefore(it) } == true) return@forEach
+                if (employedFrom != null && d.isBefore(employedFrom)) return@forEach
                 val used = a.fraction * (1.0 - (holidays[d]?.fraction ?: 0.0))
                 if (d.isAfter(today)) planned += used else taken += used
             }

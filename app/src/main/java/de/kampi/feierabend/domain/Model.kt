@@ -76,16 +76,16 @@ data class WorkSettings(
     fun employerOn(date: LocalDate): Employer? = employers.filter { !it.start.isAfter(date) }.maxByOrNull { it.start }
 
     /**
-     * First day of the current employer, if it is on or after [trackingStart]. From that day the
-     * flextime balance and the vacation account start over: earlier entries belong to the old
-     * employer, [initialBalanceMinutes] applies on that day and the first year's vacation is
-     * pro rata. Null when the current employer started before tracking began.
+     * First day of the employer on [date], if it is on or after [trackingStart]. From that day the
+     * flextime balance starts over: earlier entries belong to the old employer and
+     * [initialBalanceMinutes] applies on that day. Null when that employer started before
+     * tracking began. An employer that starts after [date] does not count yet.
      */
-    val employmentStart: LocalDate?
-        get() = employers.maxByOrNull { it.start }?.start?.takeIf { !it.isBefore(trackingStart) }
+    fun employmentStartOn(date: LocalDate): LocalDate? =
+        employerOn(date)?.start?.takeIf { !it.isBefore(trackingStart) }
 
-    /** First day that counts for the balance and the vacation account. */
-    val countsFrom: LocalDate get() = employmentStart ?: trackingStart
+    /** First day that counts for the balance on [date]. */
+    fun countsFromOn(date: LocalDate): LocalDate = employmentStartOn(date) ?: trackingStart
 
     companion object {
         const val MAX_BREAK_PRESETS = 3
