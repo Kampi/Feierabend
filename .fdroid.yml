@@ -1,0 +1,32 @@
+# F-Droid metadata for Feierabend.
+# Template for the merge request to https://gitlab.com/fdroid/fdroiddata
+# (file metadata/de.kampi.feierabend.yml there). Descriptions, screenshots and
+# changelogs come from fastlane/metadata/android in this repository.
+
+Categories:
+  - Time
+License: GPL-3.0-or-later
+AuthorName: Daniel Kampert
+SourceCode: https://github.com/Kampi/Feierabend
+IssueTracker: https://github.com/Kampi/Feierabend/issues
+Changelog: https://github.com/Kampi/Feierabend/blob/HEAD/CHANGELOG.md
+Donate: https://github.com/sponsors/Kampi
+
+AutoName: Feierabend
+
+RepoType: git
+Repo: https://github.com/Kampi/Feierabend.git
+
+Builds:
+  # First release. versionCode = MAJOR * 10000 + MINOR * 100 + PATCH (set by the release workflow)
+  - versionName: 0.1.0
+    versionCode: 100
+    commit: 0.1.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 100

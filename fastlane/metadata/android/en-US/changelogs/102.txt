@@ -1,0 +1,1 @@
+• Widget buttons: the widget now follows the data and updates right after a click

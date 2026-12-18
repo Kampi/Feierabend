@@ -1,0 +1,31 @@
+Feierabend ist eine Stempeluhr für dich ganz allein: Kommen, Pause, Gehen – und die App rechnet Gleitzeit, Urlaub und Feiertage für dich aus. Ohne Werbung, ohne Tracking, ohne Konto. Deine Daten bleiben auf deinem Handy oder auf deinem eigenen WebDAV-Server.
+
+<b>Stempeln</b>
+• Kommen, Pause und Gehen in der App, im Widget auf dem Startbildschirm (mit laufender Zeit) oder über einen Schalter in den Schnelleinstellungen
+• Beim Gehen zeigt dir ein Fenster den ganzen Tag und du kannst eine vergessene Pause mit einem Tipp nachtragen (15/30/45 min, einstellbar)
+• „Feierabend um 16:12“: Die App sagt dir, wann du dein Soll erreicht hast – inklusive Pflichtpause
+
+<b>Gleitzeit und Urlaub</b>
+• Gleitzeitkonto mit Übertrag und optionalen Grenzen nach oben und unten, auf Wunsch am Monatsende gekappt
+• Sollzeit für alle Tage gleich oder je Wochentag (Teilzeit)
+• Arbeitgeber mit Startdatum: Beim Jobwechsel beginnen Gleitzeit und Urlaub neu, mit anteiligem Urlaub im ersten Jahr
+• Urlaub, Gleittage, Krankheit, Dienstreise – ganz oder halb
+• Urlaubskonto mit Resturlaub fürs nächste Jahr
+• Feiertage für alle 16 Bundesländer, Heiligabend und Silvester als halbe Tage
+
+<b>Arbeitszeitgesetz</b>
+• Automatische Pause nach ArbZG §4
+• Erinnerung, wenn eine Pause fällig ist, kurz vor 10 Stunden und wenn du abends noch eingestempelt bist
+• Auf Wunsch: „Feierabend!“, sobald dein Soll geschafft ist, und ein Hinweis, wenn dein Gleitzeitkonto voll ist
+• Büro oder Homeoffice pro Tag, mit Jahreszählung und CSV-Export für die Steuererklärung
+• Warnung bei weniger als 11 Stunden Ruhezeit
+
+<b>Auswertung und Sicherung</b>
+• Monatsübersicht mit Soll, Ist, Saldo und Urlaub
+• Stundenzettel als PDF oder CSV
+• Backup per WebDAV (Nextcloud, ownCloud, Synology …) oder als Datei
+• Urlaub, Gleittage und Krankheitstage landen auf Wunsch automatisch in deinem CalDAV-Kalender (z. B. Nextcloud, Synology). Die Serveradresse reicht, den Kalender wählst du aus einer Liste
+
+Die App gibt es auf Deutsch und Englisch.
+
+Feierabend ist freie Software unter der GPL v3.

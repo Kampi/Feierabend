@@ -1,0 +1,31 @@
+Feierabend is a time clock just for you: clock in, take a break, clock out – and the app works out your flextime, vacation and public holidays. No ads, no tracking, no account. Your data stays on your phone or on your own WebDAV server.
+
+<b>Time stamps</b>
+• Clock in, break and clock out in the app, from a home screen widget (with a running clock) or from a quick settings tile
+• When you clock out, a dialog sums up your day and lets you add a forgotten break with one tap (15/30/45 min, configurable)
+• "Feierabend um 16:12": the app tells you when you reach today's target, including the legal break
+
+<b>Flextime and vacation</b>
+• Flextime account with a carry-over and optional upper and lower limits, optionally cut off at month end
+• Same target time every day or one per weekday (part time)
+• Employers with their first day: when you change jobs, flextime and vacation start over, with pro-rata vacation in the first year
+• Vacation, flex days, sick leave, business trips – full or half days
+• Vacation account that carries remaining days into the next year
+• Public holidays for all 16 German states, Christmas Eve and New Year's Eve as half days
+
+<b>Working Hours Act (ArbZG)</b>
+• Automatic legal break (§4)
+• Reminders when a break is due, shortly before 10 hours and when you are still clocked in at night
+• Optional: "Feierabend!" once today's target is reached, and a heads-up when your flextime balance is full
+• Office or home office per day, counted per year and exported as CSV for your tax return
+• Warning when you had less than 11 hours of rest
+
+<b>Reports and backup</b>
+• Month view with target, worked time, balance and vacation
+• Time sheet as PDF or CSV
+• Backup via WebDAV (Nextcloud, ownCloud, Synology …) or as a file
+• Vacation, flex days and sick days can go into your CalDAV calendar (e.g. Nextcloud, Synology) automatically. The server address is enough, you pick the calendar from a list
+
+The app is available in English and German and follows German working-time rules.
+
+Feierabend is free software under the GPL v3.

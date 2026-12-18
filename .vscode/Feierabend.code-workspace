@@ -1,0 +1,32 @@
+{
+  "folders": [
+    { "path": "." }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.gradle": true,
+      "**/build": true,
+      "**/.kotlin": true
+    },
+    "files.watcherExclude": {
+      "**/.gradle/**": true,
+      "**/build/**": true
+    },
+    "editor.formatOnSave": false,
+    "[kotlin]": { "editor.tabSize": 4 },
+    "java.import.gradle.wrapper.enabled": true,
+    "kotlin.languageServer.enabled": true
+  },
+  "extensions": {
+    "recommendations": [
+      "fwcd.kotlin",
+      "vscjava.vscode-gradle",
+      "vscjava.vscode-java-pack",
+      "redhat.vscode-xml",
+      "adelphes.android-dev-ext",
+      "editorconfig.editorconfig",
+      "tamasfe.even-better-toml",
+      "eamodio.gitlens"
+    ]
+  }
+}

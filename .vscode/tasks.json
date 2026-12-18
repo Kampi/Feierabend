@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Gradle: assembleDebug", "type": "shell", "command": "./gradlew assembleDebug", "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "Gradle: installDebug (Gerät/Emulator)", "type": "shell", "command": "./gradlew installDebug", "problemMatcher": [] },
+    { "label": "Gradle: Unit-Tests", "type": "shell", "command": "./gradlew testDebugUnitTest", "group": "test", "problemMatcher": [] },
+    { "label": "Gradle: assembleRelease", "type": "shell", "command": "./gradlew assembleRelease", "problemMatcher": [] }
+  ]
+}

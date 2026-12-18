@@ -1,0 +1,6 @@
+• Calendar sync: vacation, flex days and sick days go into a CalDAV calendar (e.g. Nextcloud), one entry per period, updated automatically
+• English translation; the app follows the phone's language
+• Employers with their first day: at a new employer the flextime balance and vacation start over, with pro-rata vacation in the first year
+• Option to cut off flextime above the upper limit at the end of each month
+• Separate target time for each weekday (part time)
+• Widget time keeps running eve...
