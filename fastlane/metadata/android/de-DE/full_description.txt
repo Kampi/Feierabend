@@ -1,12 +1,14 @@
 Feierabend ist eine Stempeluhr für dich ganz allein: Kommen, Pause, Gehen – und die App rechnet Gleitzeit, Urlaub und Feiertage für dich aus. Ohne Werbung, ohne Tracking, ohne Konto. Deine Daten bleiben auf deinem Handy oder auf deinem eigenen WebDAV-Server.
 
 <b>Stempeln</b>
-• Kommen, Pause und Gehen in der App, im Widget auf dem Startbildschirm oder über einen Schalter in den Schnelleinstellungen
+• Kommen, Pause und Gehen in der App, im Widget auf dem Startbildschirm (mit laufender Zeit) oder über einen Schalter in den Schnelleinstellungen
 • Beim Gehen zeigt dir ein Fenster den ganzen Tag und du kannst eine vergessene Pause mit einem Tipp nachtragen (15/30/45 min, einstellbar)
 • „Feierabend um 16:12“: Die App sagt dir, wann du dein Soll erreicht hast – inklusive Pflichtpause
 
 <b>Gleitzeit und Urlaub</b>
-• Gleitzeitkonto mit Übertrag und optionalen Grenzen nach oben und unten
+• Gleitzeitkonto mit Übertrag und optionalen Grenzen nach oben und unten, auf Wunsch am Monatsende gekappt
+• Sollzeit für alle Tage gleich oder je Wochentag (Teilzeit)
+• Arbeitgeber mit Startdatum: Beim Jobwechsel beginnen Gleitzeit und Urlaub neu, mit anteiligem Urlaub im ersten Jahr
 • Urlaub, Gleittage, Krankheit, Dienstreise – ganz oder halb
 • Urlaubskonto mit Resturlaub fürs nächste Jahr
 • Feiertage für alle 16 Bundesländer, Heiligabend und Silvester als halbe Tage
@@ -20,5 +22,7 @@ Feierabend ist eine Stempeluhr für dich ganz allein: Kommen, Pause, Gehen – u
 • Monatsübersicht mit Soll, Ist, Saldo und Urlaub
 • Stundenzettel als PDF oder CSV
 • Backup per WebDAV (Nextcloud, ownCloud, Synology …) oder als Datei
+
+Die App gibt es auf Deutsch und Englisch.
 
 Feierabend ist freie Software unter der GPL v3.

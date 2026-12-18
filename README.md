@@ -85,7 +85,9 @@ Releases are automated by [.github/workflows/app-release.yaml](.github/workflows
    - writes the store release notes to `fastlane/metadata/android/*/changelogs/10100.txt`,
    - builds and signs the APK and App Bundle, tags `1.1.0` and creates a GitHub release with the APK,
    - uploads the App Bundle to the internal track of Google Play (only when `PLAY_SERVICE_ACCOUNT_JSON` is set).
-3. F-Droid picks up the new tag by itself and builds the app from source. Store texts live in [fastlane/metadata/android](fastlane/metadata/android).
+3. F-Droid picks up the new tag by itself and builds the app from source. Store texts, icon, feature graphic and screenshots live in [fastlane/metadata/android](fastlane/metadata/android).
+
+To get the app into F-Droid the first time, copy [fdroid/de.kampi.feierabend.yml](fdroid/de.kampi.feierabend.yml) to `metadata/` in a fork of [fdroiddata](https://gitlab.com/fdroid/fdroiddata) and open a merge request. After that, `UpdateCheckMode: Tags` makes F-Droid build every new version tag without further steps.
 
 Repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and optionally `PLAY_SERVICE_ACCOUNT_JSON`.
 

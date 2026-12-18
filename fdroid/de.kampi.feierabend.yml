@@ -1,0 +1,30 @@
+# Build recipe for fdroiddata (https://gitlab.com/fdroid/fdroiddata).
+# Copy it to metadata/de.kampi.feierabend.yml in a fork of fdroiddata and open a merge request.
+# Texts, icon, feature graphic, screenshots and changelogs come from fastlane/metadata/android.
+Categories:
+  - Time Tracker
+License: GPL-3.0-or-later
+AuthorName: Daniel Kampert
+WebSite: https://github.com/Kampi/Feierabend
+SourceCode: https://github.com/Kampi/Feierabend
+IssueTracker: https://github.com/Kampi/Feierabend/issues
+Changelog: https://github.com/Kampi/Feierabend/blob/HEAD/CHANGELOG.md
+Donate: https://github.com/sponsors/Kampi
+
+AutoName: Feierabend
+
+RepoType: git
+Repo: https://github.com/Kampi/Feierabend.git
+
+Builds:
+  - versionName: 0.2.0
+    versionCode: 200
+    commit: 0.2.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.2.0
+CurrentVersionCode: 200

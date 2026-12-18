@@ -9,7 +9,7 @@
 - Option to cut off flextime above the upper limit at the end of each month
 - Separate target time for each weekday (part time)
 - Widget time keeps running every minute while clocked in
-- Screenshots in the README and in the F-Droid metadata
+- Screenshots and feature graphic for F-Droid, F-Droid build recipe
 
 **Changed:**
 
