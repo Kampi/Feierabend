@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+**Fixed:**
+
+- Widget buttons: the widget now follows the data and updates right after a click
+
 ## [0.1.1] - 2026-12-18
 
 **Changed:**
