@@ -1,0 +1,2 @@
+• Widget: smaller buttons, Kommen green and Gehen red, unavailable buttons grey
+• Widget: shorter texts so both lines fit next to the buttons
