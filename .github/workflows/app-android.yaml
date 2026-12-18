@@ -1,0 +1,115 @@
+# =============================================================================
+# Workflow: Android App
+# =============================================================================
+#
+# Trigger:
+#   - workflow_dispatch: Manual trigger via GitHub UI
+#   - pull_request (only when the app, the Gradle files or this file change)
+#   - push to branches 'main', 'master', 'dev' or a development branch
+#     'x.y.z_Dev' / 'x.y_Dev' (only when the app, the Gradle files or this file change)
+#
+# Function:
+#   Builds and tests the Android app:
+#     - build: Builds the debug APK and uploads it as workflow artifact.
+#     - test: Runs the unit tests on the host (JVM) and uploads the test reports.
+#
+# Variables:
+#   java_version        - JDK used by Gradle (Gradle 8.11 runs up to JDK 23)
+#   app_dir             - Directory of the app module
+#
+# Secrets:
+#   (none)
+# =============================================================================
+
+name: App / Android
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/app-android.yaml'
+  push:
+    branches:
+      - main
+      - master
+      - dev
+      - '[0-9]*.[0-9]*.[0-9]*_Dev'
+      - '[0-9]*.[0-9]*_Dev'
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/app-android.yaml'
+
+env:
+  # JDK used by Gradle
+  java_version: '21'
+
+  # Directory of the app module
+  app_dir: app
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.java_version }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: feierabend-debug-apk
+          path: ${{ env.app_dir }}/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.java_version }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests on the host
+        run: ./gradlew testDebugUnitTest
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: ${{ env.app_dir }}/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore

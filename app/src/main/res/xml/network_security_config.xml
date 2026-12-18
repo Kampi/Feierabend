@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  For self-hosted WebDAV servers:
+  - User-installed CA certificates are trusted (install your own CA or self-signed
+    certificate under Settings → Security → Install a certificate).
+  - Cleartext HTTP is allowed (e.g. on a home network); the app warns about http:// URLs.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

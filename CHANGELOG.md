@@ -1,0 +1,16 @@
+# CHANGELOG
+
+## [Unreleased]
+
+**Added:**
+
+- Clock in, break and clock out with a home screen widget and a quick settings tile
+- Clock-out dialog with a day summary and break presets (15/30/45 min, configurable)
+- "Feierabend um" forecast, including the legal minimum break
+- Flextime account with optional upper and lower limits
+- Vacation, flex days, sick days and public holidays for all German states
+- Christmas Eve and New Year's Eve as half days (default on)
+- Reminders for breaks, the 10-hour limit and forgotten clock-outs
+- Rest-time check (11 hours between two working days)
+- Monthly report as PDF or CSV
+- Backup via WebDAV and as a local file

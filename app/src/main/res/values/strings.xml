@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Feierabend</string>
+    <string name="widget_name">Stempeluhr</string>
+    <string name="widget_description">Kommen, Pause und Gehen direkt vom Startbildschirm</string>
+</resources>
