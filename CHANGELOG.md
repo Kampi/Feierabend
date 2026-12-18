@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 **Added:**
 
 - Calendar sync: vacation, flex days and sick days go into a CalDAV calendar (e.g. Nextcloud), one entry per period, updated automatically
@@ -72,3 +74,6 @@
 [0.1.1]: https://github.com/Kampi/Feierabend/compare/0.1.0...0.1.1
 [0.1.2]: https://github.com/Kampi/Feierabend/compare/0.1.1...0.1.2
 [0.1.3]: https://github.com/Kampi/Feierabend/compare/0.1.2...0.1.3
+
+[Unreleased]: https://github.com/Kampi/Feierabend/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/Kampi/Feierabend/releases/tag/0.2.0
