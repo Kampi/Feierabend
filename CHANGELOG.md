@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-18
+
 **Added:**
 
 - Clock in, break and clock out with a home screen widget and a quick settings tile
@@ -21,3 +23,6 @@
 **Changed:**
 
 - Target Android 16 (API 36), required by Google Play for new apps
+
+[Unreleased]: https://github.com/Kampi/Feierabend/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/Kampi/Feierabend/releases/tag/0.1.0
