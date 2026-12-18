@@ -15,6 +15,8 @@
 - Monthly report as PDF or CSV
 - Backup via WebDAV and as a local file
 - Release workflow for GitHub, Google Play and F-Droid
+- New app icon: briefcase with clock ("work_history" from Material Icons)
+- "Über Feierabend" screen with version, license text, used libraries and links to the repository
 
 **Changed:**
 

@@ -14,6 +14,8 @@ package de.kampi.feierabend.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,10 +51,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.kampi.feierabend.data.AutoBackupInterval
+import de.kampi.feierabend.data.WebDavConfig
 import de.kampi.feierabend.domain.AutoBreakMode
 import de.kampi.feierabend.domain.FederalState
 import de.kampi.feierabend.domain.Reminders
@@ -66,7 +70,7 @@ import de.kampi.feierabend.ui.formatSigned
 import de.kampi.feierabend.ui.parseHm
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, openBackup: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, openBackup: () -> Unit, openAbout: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val dav by vm.webDav.collectAsStateWithLifecycle()
     val s = state ?: run {
@@ -78,26 +82,38 @@ fun SettingsScreen(vm: AppViewModel, openBackup: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         WorkSettingsEditor(s.settings, onSave = vm::saveSettings)
-        SectionCard(modifier = Modifier.clickable(onClick = openBackup)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Backup & Wiederherstellung", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        when {
-                            !dav.isConfigured -> "WebDAV noch nicht eingerichtet · Export als Datei"
-                            dav.interval == AutoBackupInterval.OFF -> "WebDAV eingerichtet · kein automatisches Backup"
-                            else -> "WebDAV eingerichtet · automatisch ${dav.interval.label.lowercase()}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        SubMenuCard(
+            Icons.Outlined.Backup,
+            "Backup & Wiederherstellung",
+            backupSummary(dav),
+            onClick = openBackup,
+        )
+        SubMenuCard(Icons.Outlined.Info, "Über Feierabend", "Version, Lizenz und Quellcode", onClick = openAbout)
+    }
+}
+
+/** One line on the settings screen: where the backups go and how often. */
+private fun backupSummary(dav: WebDavConfig): String {
+    if (!dav.isConfigured) return "Noch nicht eingerichtet – sichere deine Daten auf deinem Server oder als Datei"
+    val server = runCatching { java.net.URI(dav.url.trim()).host }.getOrNull()?.removePrefix("www.") ?: "deinem Server"
+    return when (dav.interval) {
+        AutoBackupInterval.OFF -> "Auf $server · nur wenn du es startest"
+        AutoBackupInterval.DAILY -> "Jeden Tag automatisch auf $server"
+        AutoBackupInterval.WEEKLY -> "Jede Woche automatisch auf $server"
+    }
+}
+
+/** A settings entry that opens its own screen. */
+@Composable
+private fun SubMenuCard(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    SectionCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        SectionCard("Über") {
-            Text("Feierabend – Zeiterfassung & Gleitzeit, frei und für eine Person.")
-            Text("Lizenz: GNU GPL v3 oder später. Keine Werbung, kein Tracking. Deine Daten bleiben auf dem Handy oder auf deinem eigenen WebDAV-Server.")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
 }

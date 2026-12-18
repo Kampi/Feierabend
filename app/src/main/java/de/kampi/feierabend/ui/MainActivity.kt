@@ -53,7 +53,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import de.kampi.feierabend.ui.screens.AbsenceScreen
+import de.kampi.feierabend.ui.screens.AboutScreen
 import de.kampi.feierabend.ui.screens.BackupScreen
+import de.kampi.feierabend.ui.screens.LicenseScreen
 import de.kampi.feierabend.ui.screens.ClockOutDialog
 import de.kampi.feierabend.ui.screens.DayScreen
 import de.kampi.feierabend.ui.screens.MonthScreen
@@ -64,6 +66,8 @@ import java.time.LocalDate
 
 /** Sub-screen of the settings. */
 private const val BACKUP_ROUTE = "settings/backup"
+private const val ABOUT_ROUTE = "settings/about"
+private const val LICENSE_ROUTE = "settings/about/license"
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TODAY("today", "Heute", Icons.Filled.Schedule),
@@ -139,7 +143,7 @@ private fun AppRoot(vm: AppViewModel = viewModel()) {
             NavigationBar {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
-                        selected = currentRoute == tab.route || (tab == Tab.SETTINGS && currentRoute == BACKUP_ROUTE),
+                        selected = currentRoute == tab.route || (tab == Tab.SETTINGS && currentRoute?.startsWith("settings/") == true),
                         onClick = {
                             nav.navigate(tab.route) {
                                 popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -158,7 +162,11 @@ private fun AppRoot(vm: AppViewModel = viewModel()) {
             composable(Tab.TODAY.route) { TodayScreen(vm, openDay) }
             composable(Tab.MONTH.route) { MonthScreen(vm, openDay) }
             composable(Tab.ABSENCE.route) { AbsenceScreen(vm) }
-            composable(Tab.SETTINGS.route) { SettingsScreen(vm, openBackup = { nav.navigate(BACKUP_ROUTE) }) }
+            composable(Tab.SETTINGS.route) {
+                SettingsScreen(vm, openBackup = { nav.navigate(BACKUP_ROUTE) }, openAbout = { nav.navigate(ABOUT_ROUTE) })
+            }
+            composable(ABOUT_ROUTE) { AboutScreen(onBack = { nav.popBackStack() }, openLicense = { nav.navigate(LICENSE_ROUTE) }) }
+            composable(LICENSE_ROUTE) { LicenseScreen(onBack = { nav.popBackStack() }) }
             composable(BACKUP_ROUTE) { BackupScreen(vm, onBack = { nav.popBackStack() }) }
             composable(
                 "day/{epochDay}",
