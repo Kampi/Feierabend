@@ -1,0 +1,306 @@
+# =============================================================================
+# Workflow: App Release
+# =============================================================================
+#
+# Trigger:
+#   - push to branches 'main' or 'master'
+#
+# Function:
+#   Automates the release process of the Android app when a development branch
+#   'x.y.z_Dev' is merged into main/master. Extracts the version from the merge
+#   commit message or branch name. Pushes without a version are skipped. Then:
+#     - Updates CHANGELOG.md ([Unreleased] -> [X.Y.Z], adds new [Unreleased])
+#     - Updates versionName and versionCode in app/build.gradle.kts
+#       (versionCode = MAJOR * 10000 + MINOR * 100 + PATCH)
+#     - Writes the release notes for F-Droid and Google Play to
+#       fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt
+#     - Builds the signed APK and App Bundle
+#     - Commits all changes and pushes a new version tag (F-Droid builds the tag)
+#     - Creates a GitHub Release with generated release notes and the APK
+#     - Uploads the App Bundle to the Google Play track 'play_track'
+#       (skipped while the secret PLAY_SERVICE_ACCOUNT_JSON is not set)
+#
+# Variables:
+#   java_version        - JDK used by Gradle
+#   package_name        - Application ID of the app
+#   play_track          - Google Play track for the upload (internal, alpha, beta, production)
+#   changelog_locales   - Locales of the store metadata that get the release notes
+#
+# Secrets:
+#   GITHUB_TOKEN                - Automatically provided by GitHub Actions.
+#                                 Used to push the release commit and tag and to create the release.
+#   ANDROID_KEYSTORE_BASE64     - Upload keystore (.jks), base64 encoded
+#   ANDROID_KEYSTORE_PASSWORD   - Password of the keystore
+#   ANDROID_KEY_ALIAS           - Alias of the upload key
+#   ANDROID_KEY_PASSWORD        - Password of the upload key
+#   PLAY_SERVICE_ACCOUNT_JSON   - JSON key of the Google Cloud service account
+#                                 with access to the app in the Play Console (optional)
+# =============================================================================
+
+name: App / Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+env:
+  # JDK used by Gradle
+  java_version: '21'
+
+  # Application ID of the app
+  package_name: de.kampi.feierabend
+
+  # Google Play track for the upload
+  play_track: internal
+
+  # Locales of the store metadata that get the release notes
+  changelog_locales: de-DE en-US
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: App Release
+    runs-on: ubuntu-latest
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Extract version from merged branch
+        id: extract_version
+        run: |
+          # Get the merged branch name from the merge commit
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          echo "Commit message: ${COMMIT_MSG}"
+
+          # Extract branch name from merge commit message (e.g., "Merge branch '0.0.2_Dev'")
+          BRANCH_NAME=$(echo "${COMMIT_MSG}" | sed -n "s/.*Merge.*branch '\([^']*\)'.*/\1/p")
+
+          if [ -z "${BRANCH_NAME}" ]; then
+            # Try alternative merge message format
+            BRANCH_NAME=$(echo "${COMMIT_MSG}" | sed -n "s/.*Merge.*branch \"\([^\"]*\)\".*/\1/p")
+          fi
+
+          if [ -z "${BRANCH_NAME}" ]; then
+            # No merge commit found (or a pull request merge "... from Kampi/0.0.2_Dev"),
+            # try to get the version from the commit message directly
+            VERSION=$(echo "${COMMIT_MSG}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(_[A-Za-z0-9]+)?' | head -n 1 || true)
+          else
+            echo "Merged branch: ${BRANCH_NAME}"
+            # Extract version from branch name (format: X.Y.Z_Dev or X.Y.Z)
+            VERSION=$(echo "${BRANCH_NAME}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(_[A-Za-z0-9]+)?' | head -n 1 || true)
+          fi
+
+          if [ -z "${VERSION}" ]; then
+            echo "::notice::No version found in commit message or branch name, no release"
+            echo "release=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          # Remove _Dev suffix for the release version
+          RELEASE_VERSION=$(echo "${VERSION}" | sed 's/_Dev$//')
+
+          if git rev-parse "${RELEASE_VERSION}" >/dev/null 2>&1; then
+            echo "::error::Tag ${RELEASE_VERSION} already exists"
+            exit 1
+          fi
+
+          # Version code for Android: MAJOR * 10000 + MINOR * 100 + PATCH
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${RELEASE_VERSION}"
+          if [ "${MINOR}" -gt 99 ] || [ "${PATCH}" -gt 99 ]; then
+            echo "::error::Minor and patch version must be below 100"
+            exit 1
+          fi
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+
+          echo "VERSION=${RELEASE_VERSION}" >> "${GITHUB_ENV}"
+          echo "VERSION_CODE=${VERSION_CODE}" >> "${GITHUB_ENV}"
+          echo "release=true" >> "${GITHUB_OUTPUT}"
+          echo "Extracted version: ${RELEASE_VERSION} (version code ${VERSION_CODE})"
+
+      - name: Update CHANGELOG.md
+        if: steps.extract_version.outputs.release == 'true'
+        run: |
+          # Get repository URL
+          REPO_URL="https://github.com/${{ github.repository }}"
+
+          # Get the previous release tag
+          PREVIOUS_TAG=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | grep -v "^${VERSION}$" | head -n 1 || true)
+
+          # Keep the notes of this release for the store changelogs
+          awk '/^## \[Unreleased\]/{found=1; next} found && /^## \[/{exit} found{print}' CHANGELOG.md > "${RUNNER_TEMP}/notes.md"
+
+          # Replace [Unreleased] with [VERSION] - DATE
+          sed -i "s/^## \[Unreleased\]/## [${VERSION}] - $(date +'%Y-%m-%d')/" CHANGELOG.md
+
+          # Add new Unreleased section at the top
+          sed -i '/^# CHANGELOG/a\\n## [Unreleased]' CHANGELOG.md
+
+          # Update or add version comparison links at the bottom of the file
+          if grep -q "^\[Unreleased\]:" CHANGELOG.md; then
+            sed -i "s|^\[Unreleased\]:.*|[Unreleased]: ${REPO_URL}/compare/${VERSION}...HEAD|" CHANGELOG.md
+          else
+            echo "" >> CHANGELOG.md
+            echo "[Unreleased]: ${REPO_URL}/compare/${VERSION}...HEAD" >> CHANGELOG.md
+          fi
+
+          # Add link for the new version
+          if [ -n "${PREVIOUS_TAG}" ]; then
+            echo "[${VERSION}]: ${REPO_URL}/compare/${PREVIOUS_TAG}...${VERSION}" >> CHANGELOG.md
+          else
+            echo "[${VERSION}]: ${REPO_URL}/releases/tag/${VERSION}" >> CHANGELOG.md
+          fi
+
+      - name: Update app/build.gradle.kts
+        if: steps.extract_version.outputs.release == 'true'
+        run: |
+          sed -i -E "s/^(\s*versionCode = )[0-9]+/\1${VERSION_CODE}/" app/build.gradle.kts
+          sed -i -E "s/^(\s*versionName = )\"[^\"]*\"/\1\"${VERSION}\"/" app/build.gradle.kts
+          grep -E "versionCode|versionName" app/build.gradle.kts
+
+      - name: Write store changelogs
+        if: steps.extract_version.outputs.release == 'true'
+        run: |
+          # Plain text without the section headers, at most 500 characters (limit of Google Play)
+          NOTES=$(grep -E '^[[:space:]]*- ' "${RUNNER_TEMP}/notes.md" | sed -E 's/^[[:space:]]*- /• /')
+          if [ -z "${NOTES}" ]; then
+            NOTES="Bug fixes and improvements"
+          fi
+          if [ ${#NOTES} -gt 500 ]; then
+            NOTES="${NOTES:0:497}..."
+          fi
+
+          mkdir -p "${RUNNER_TEMP}/whatsnew"
+          for locale in ${changelog_locales}; do
+            mkdir -p "fastlane/metadata/android/${locale}/changelogs"
+            printf '%s\n' "${NOTES}" > "fastlane/metadata/android/${locale}/changelogs/${VERSION_CODE}.txt"
+            printf '%s\n' "${NOTES}" > "${RUNNER_TEMP}/whatsnew/whatsnew-${locale}"
+          done
+          cat "fastlane/metadata/android/de-DE/changelogs/${VERSION_CODE}.txt"
+
+      - name: Set up JDK
+        if: steps.extract_version.outputs.release == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.java_version }}
+
+      - name: Set up Gradle
+        if: steps.extract_version.outputs.release == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode keystore
+        if: steps.extract_version.outputs.release == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 is not set"
+            exit 1
+          fi
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/upload.jks"
+          echo "ANDROID_KEYSTORE_FILE=${RUNNER_TEMP}/upload.jks" >> "${GITHUB_ENV}"
+
+      - name: Build signed APK and App Bundle
+        if: steps.extract_version.outputs.release == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease bundleRelease
+          cp app/build/outputs/apk/release/app-release.apk "${RUNNER_TEMP}/Feierabend-${VERSION}.apk"
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/upload.jks"
+
+      - name: Commit and push changes
+        if: steps.extract_version.outputs.release == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md app/build.gradle.kts fastlane/metadata/android
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Release: Update to version ${VERSION}"
+            git push origin ${{ github.ref_name }}
+          fi
+
+      - name: Create and push tag
+        if: steps.extract_version.outputs.release == 'true'
+        run: |
+          git tag -a "${VERSION}" -m "Release ${VERSION}"
+          git push origin "${VERSION}"
+          echo "Tag ${VERSION} created and pushed"
+
+      - name: Generate release notes
+        if: steps.extract_version.outputs.release == 'true'
+        run: |
+          PREVIOUS_TAG=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | grep -v "^${VERSION}$" | head -n 1 || true)
+
+          echo "# Release ${VERSION}" > RELEASE_NOTES.md
+          echo "" >> RELEASE_NOTES.md
+          cat "${RUNNER_TEMP}/notes.md" >> RELEASE_NOTES.md
+
+          if [ -n "${PREVIOUS_TAG}" ]; then
+            echo "" >> RELEASE_NOTES.md
+            echo "---" >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+            echo "## Detailed Changes" >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+            echo "**Full Changelog**: [\`${PREVIOUS_TAG}...${VERSION}\`](https://github.com/${{ github.repository }}/compare/${PREVIOUS_TAG}...${VERSION})" >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+            echo "### Commits" >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+            git log --pretty=format:"- %s (%h)" "${PREVIOUS_TAG}..${VERSION}" >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+          else
+            echo "" >> RELEASE_NOTES.md
+            echo "---" >> RELEASE_NOTES.md
+            echo "" >> RELEASE_NOTES.md
+            echo "**Note**: This is the first release" >> RELEASE_NOTES.md
+          fi
+
+          echo "Generated release notes:"
+          cat RELEASE_NOTES.md
+
+      - name: Create Release
+        if: steps.extract_version.outputs.release == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${VERSION}" \
+            --title "Release ${VERSION}" \
+            --notes-file RELEASE_NOTES.md \
+            --verify-tag \
+            "${RUNNER_TEMP}/Feierabend-${VERSION}.apk"
+
+      - name: Upload to Google Play
+        if: steps.extract_version.outputs.release == 'true' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.package_name }}
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          releaseName: ${{ env.VERSION }}
+          track: ${{ env.play_track }}
+          status: completed
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
+          mappingFile: app/build/outputs/mapping/release/mapping.txt
+
+      - name: Google Play upload skipped
+        if: steps.extract_version.outputs.release == 'true' && env.PLAY_SERVICE_ACCOUNT_JSON == ''
+        run: echo "::notice::Secret PLAY_SERVICE_ACCOUNT_JSON is not set, no upload to Google Play"

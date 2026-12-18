@@ -1,10 +1,22 @@
 # Feierabend – Zeiterfassung & Gleitzeit
 
+[![Android](https://github.com/Kampi/Feierabend/actions/workflows/app-android.yaml/badge.svg)](https://github.com/Kampi/Feierabend/actions/workflows/app-android.yaml)
+[![Release](https://img.shields.io/github/v/release/Kampi/Feierabend?sort=semver)](https://github.com/Kampi/Feierabend/releases/latest)
+[![F-Droid](https://img.shields.io/f-droid/v/de.kampi.feierabend)](https://f-droid.org/packages/de.kampi.feierabend/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
 Free and open-source time tracking for **a single person** on Android. Clock in, clock out and take breaks, with a flextime balance, a vacation account and public holidays for each German federal state. There are no ads, no tracking and no account. Your data stays on the device or on your own WebDAV server.
 
 The app UI is in German, because it targets German working-time rules (public holidays, Gleitzeit, ArbZG).
 
 > Feierabend is an independent project. Its feature set follows classic "Stempeluhr" (time clock) apps, but it contains no third-party code and is not affiliated with any other vendor. It was previously called OpenStempel.
+
+## Install
+
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/de.kampi.feierabend/)
+[<img src="https://img.shields.io/badge/GitHub-Download%20APK-24292e?logo=github&logoColor=white" alt="Download APK from GitHub" height="40">](https://github.com/Kampi/Feierabend/releases/latest)
+
+Android 8.0 or newer. The APK on GitHub and the F-Droid build are signed with different keys, so switching between them needs a reinstall (export a backup first).
 
 ## Features
 
@@ -38,7 +50,7 @@ The absence dialog shows the deduction for each day before you save. `TimeCalcul
 
 ## Building
 
-You need Android Studio (Ladybug or newer), or JDK 17/21 with Android SDK 35.
+You need Android Studio (Meerkat or newer), or JDK 17/21 with Android SDK 36.
 
 ```bash
 ./gradlew assembleDebug          # APK in app/build/outputs/apk/debug/
@@ -47,6 +59,21 @@ You need Android Studio (Ladybug or newer), or JDK 17/21 with Android SDK 35.
 ```
 
 > Gradle 8.11 does not run on JDK 25. Use the JDK bundled with Android Studio, or point `JAVA_HOME` to JDK 17 or 21.
+
+### Releasing
+
+Releases are automated by [.github/workflows/app-release.yaml](.github/workflows/app-release.yaml):
+
+1. Develop on a branch named after the next version, e.g. `1.1.0_Dev`, and note changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) (`**Added:**`, `**Changed:**`, `**Fixed:**`, `**Removed:**`).
+2. Merge the branch into `main` with a pull request. The workflow then
+   - moves the changelog entries into a `[1.1.0]` section,
+   - sets `versionName = "1.1.0"` and `versionCode = 10100` in `app/build.gradle.kts`,
+   - writes the store release notes to `fastlane/metadata/android/*/changelogs/10100.txt`,
+   - builds and signs the APK and App Bundle, tags `1.1.0` and creates a GitHub release with the APK,
+   - uploads the App Bundle to the internal track of Google Play (only when `PLAY_SERVICE_ACCOUNT_JSON` is set).
+3. F-Droid picks up the new tag by itself and builds the app from source. Store texts live in [fastlane/metadata/android](fastlane/metadata/android).
+
+Repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and optionally `PLAY_SERVICE_ACCOUNT_JSON`.
 
 ### VS Code
 
@@ -73,7 +100,7 @@ app/src/main/java/de/kampi/feierabend/
 ```
 
 - Kotlin, Jetpack Compose, Material 3, Room, DataStore, WorkManager, Glance, OkHttp, kotlinx.serialization
-- minSdk 26 (Android 8.0), targetSdk 35
+- minSdk 26 (Android 8.0), targetSdk 36
 
 ## Privacy and security
 

@@ -14,3 +14,8 @@
 - Rest-time check (11 hours between two working days)
 - Monthly report as PDF or CSV
 - Backup via WebDAV and as a local file
+- Release workflow for GitHub, Google Play and F-Droid
+
+**Changed:**
+
+- Target Android 16 (API 36), required by Google Play for new apps

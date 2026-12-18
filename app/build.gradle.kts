@@ -19,19 +19,43 @@ plugins {
 
 android {
     namespace = "de.kampi.feierabend"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "de.kampi.feierabend"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
+        // Set by the release workflow (.github/workflows/app-release.yaml) from the version
+        // of the merged x.y.z_Dev branch. Keep them literal: F-Droid reads them from here.
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    // Release signing for GitHub releases and Google Play. The keystore and passwords only
+    // come from the environment (CI secrets); without them the release build stays unsigned,
+    // which is what F-Droid expects (it signs with its own key).
+    val releaseKeystore = System.getenv("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    // No encrypted dependency report in the APK/AAB: only Google can read it, F-Droid rejects it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
