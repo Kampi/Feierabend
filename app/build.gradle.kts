@@ -27,8 +27,8 @@ android {
         targetSdk = 36
         // Set by the release workflow (.github/workflows/app-release.yaml) from the version
         // of the merged x.y.z_Dev branch. Keep them literal: F-Droid reads them from here.
-        versionCode = 101
-        versionName = "0.1.1"
+        versionCode = 102
+        versionName = "0.1.2"
     }
 
     // Release signing for GitHub releases and Google Play. The keystore and passwords only

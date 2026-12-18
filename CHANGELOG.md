@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-18
+
 **Fixed:**
 
 - Widget buttons: the widget now follows the data and updates right after a click
@@ -36,6 +38,7 @@
 
 - Target Android 16 (API 36), required by Google Play for new apps
 
-[Unreleased]: https://github.com/Kampi/Feierabend/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/Kampi/Feierabend/compare/0.1.2...HEAD
 [0.1.0]: https://github.com/Kampi/Feierabend/releases/tag/0.1.0
 [0.1.1]: https://github.com/Kampi/Feierabend/compare/0.1.0...0.1.1
+[0.1.2]: https://github.com/Kampi/Feierabend/compare/0.1.1...0.1.2
