@@ -14,7 +14,7 @@ The app UI is in German, because it targets German working-time rules (public ho
 ## Install
 
 [<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/de.kampi.feierabend/)
-[<img src="https://img.shields.io/badge/GitHub-Download%20APK-24292e?logo=github&logoColor=white" alt="Download APK from GitHub" height="40">](https://github.com/Kampi/Feierabend/releases/latest)
+[<img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80">](https://github.com/Kampi/Feierabend/releases/latest)
 
 Android 8.0 or newer. The APK on GitHub and the F-Droid build are signed with different keys, so switching between them needs a reinstall (export a backup first).
 
