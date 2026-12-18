@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
 **Changed:**
 
 - Compact widget: one row with round icon buttons, fits a single row of the home screen
@@ -30,5 +32,6 @@
 
 - Target Android 16 (API 36), required by Google Play for new apps
 
-[Unreleased]: https://github.com/Kampi/Feierabend/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/Kampi/Feierabend/compare/0.1.1...HEAD
 [0.1.0]: https://github.com/Kampi/Feierabend/releases/tag/0.1.0
+[0.1.1]: https://github.com/Kampi/Feierabend/compare/0.1.0...0.1.1
