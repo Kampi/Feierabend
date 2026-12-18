@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+**Changed:**
+
+- Compact widget: one row with round icon buttons, fits a single row of the home screen
+- Bottom navigation labels stay on one line with a larger display size
+- Release workflow can also be started by hand with a version
+
 ## [0.1.0] - 2026-12-18
 
 **Added:**

@@ -14,11 +14,10 @@ package de.kampi.feierabend.widget
 import android.content.Context
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.Button
-import androidx.glance.ButtonDefaults
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.ImageProvider
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -27,6 +26,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -36,14 +36,13 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import de.kampi.feierabend.Graph
+import de.kampi.feierabend.R
 import de.kampi.feierabend.data.ClockState
 import de.kampi.feierabend.domain.Holidays
 import de.kampi.feierabend.domain.TimeCalculator
@@ -76,62 +75,73 @@ class StempelWidget : GlanceAppWidget() {
         val openSince = data.work.lastOrNull { it.end == null }?.start
         val activeBreak = data.breaks.lastOrNull { (it.end == null || it.end > now) && it.start <= now }
 
-        val endOfDay = WorkRules.minutesUntilTarget(day, calc)?.let { left ->
-            if (left == 0) " · Soll erreicht ✓" else " · Feierabend ${formatTime(now + left * 60_000L)}"
-        } ?: ""
-        val status = when (state) {
-            ClockState.OFF -> if (day.grossMinutes > 0) "Feierabend" else "Noch nicht eingestempelt"
-            ClockState.WORKING -> "Seit ${openSince?.let(::formatTime) ?: "–"}$endOfDay"
-            ClockState.ON_BREAK -> "Pause" + (activeBreak?.end?.let { " bis ${formatTime(it)}" } ?: " seit ${activeBreak?.start?.let(::formatTime)}")
+        val left = WorkRules.minutesUntilTarget(day, calc)
+        val konto = "Konto ${formatSigned(balance)}"
+        // Two short lines next to the buttons, so the widget fits into one row of the home screen
+        val (line1, line2) = when (state) {
+            ClockState.OFF ->
+                if (day.grossMinutes > 0) "Feierabend ✓ ${formatHm(day.netWorkMinutes)} h" to konto
+                else "Nicht eingestempelt" to konto
+            ClockState.WORKING -> "Seit ${openSince?.let(::formatTime) ?: "–"} · ${formatHm(day.netWorkMinutes)} h" to when (left) {
+                null -> konto
+                0 -> "Soll erreicht ✓ · $konto"
+                else -> "Feierabend ${formatTime(now + left * 60_000L)} · $konto"
+            }
+            ClockState.ON_BREAK -> (
+                "Pause " + (activeBreak?.end?.let { "bis ${formatTime(it)}" } ?: "seit ${activeBreak?.start?.let(::formatTime)}")
+                ) to "${formatHm(day.netWorkMinutes)} / ${formatHm(day.targetMinutes)} h · $konto"
         }
-        val pauseLabel = if (state == ClockState.ON_BREAK) "Weiter" else "Pause"
 
         provideContent {
             GlanceTheme {
-                Column(
+                Row(
                     modifier = GlanceModifier.fillMaxSize()
                         .background(GlanceTheme.colors.widgetBackground)
                         .cornerRadius(16.dp)
-                        .padding(10.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>())) {
+                    Column(modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity<MainActivity>())) {
                         Text(
-                            status,
+                            line1,
                             style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = GlanceTheme.colors.onSurface),
                             maxLines = 1,
                         )
                         Text(
-                            "Heute ${formatHm(day.netWorkMinutes)} / ${formatHm(day.targetMinutes)} · Konto ${formatSigned(balance)}",
+                            line2,
                             style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant),
                             maxLines = 1,
                         )
                     }
-                    Spacer(GlanceModifier.height(6.dp))
-                    Row(modifier = GlanceModifier.fillMaxWidth()) {
-                        Button(
-                            text = "Kommen",
-                            onClick = actionRunCallback<ClockInAction>(),
-                            enabled = state == ClockState.OFF,
-                            modifier = GlanceModifier.defaultWeight(),
-                            colors = ButtonDefaults.buttonColors(),
-                        )
-                        Spacer(GlanceModifier.width(4.dp))
-                        Button(
-                            text = pauseLabel,
-                            onClick = actionRunCallback<BreakAction>(),
-                            enabled = state != ClockState.OFF,
-                            modifier = GlanceModifier.defaultWeight(),
-                        )
-                        Spacer(GlanceModifier.width(4.dp))
-                        Button(
-                            text = "Gehen",
-                            // Opens the app's clock-out dialog, where a break can still be entered
-                            onClick = actionStartActivity<MainActivity>(actionParametersOf(clockOutKey to true)),
-                            enabled = state != ClockState.OFF,
-                            modifier = GlanceModifier.defaultWeight(),
-                        )
-                    }
+                    CircleIconButton(
+                        imageProvider = ImageProvider(R.drawable.ic_widget_clock_in),
+                        contentDescription = "Kommen",
+                        onClick = actionRunCallback<ClockInAction>(),
+                        enabled = state == ClockState.OFF,
+                        backgroundColor = GlanceTheme.colors.primary,
+                        contentColor = GlanceTheme.colors.onPrimary,
+                    )
+                    Spacer(GlanceModifier.width(6.dp))
+                    CircleIconButton(
+                        imageProvider = ImageProvider(
+                            if (state == ClockState.ON_BREAK) R.drawable.ic_widget_resume else R.drawable.ic_widget_break,
+                        ),
+                        contentDescription = if (state == ClockState.ON_BREAK) "Weiter" else "Pause",
+                        onClick = actionRunCallback<BreakAction>(),
+                        enabled = state != ClockState.OFF,
+                        backgroundColor = GlanceTheme.colors.secondaryContainer,
+                        contentColor = GlanceTheme.colors.onSecondaryContainer,
+                    )
+                    Spacer(GlanceModifier.width(6.dp))
+                    CircleIconButton(
+                        imageProvider = ImageProvider(R.drawable.ic_widget_clock_out),
+                        contentDescription = "Gehen",
+                        // Opens the app's clock-out dialog, where a break can still be entered
+                        onClick = actionStartActivity<MainActivity>(actionParametersOf(clockOutKey to true)),
+                        enabled = state != ClockState.OFF,
+                        backgroundColor = GlanceTheme.colors.tertiaryContainer,
+                        contentColor = GlanceTheme.colors.onTertiaryContainer,
+                    )
                 }
             }
         }

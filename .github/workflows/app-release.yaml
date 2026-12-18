@@ -4,11 +4,12 @@
 #
 # Trigger:
 #   - push to branches 'main' or 'master'
+#   - workflow_dispatch: Manual release of 'main' with a given version (x.y.z)
 #
 # Function:
 #   Automates the release process of the Android app when a development branch
 #   'x.y.z_Dev' is merged into main/master. Extracts the version from the merge
-#   commit message or branch name. Pushes without a version are skipped. Then:
+#   commit message. Every other push is skipped. Then:
 #     - Updates CHANGELOG.md ([Unreleased] -> [X.Y.Z], adds new [Unreleased])
 #     - Updates versionName and versionCode in app/build.gradle.kts
 #       (versionCode = MAJOR * 10000 + MINOR * 100 + PATCH)
@@ -47,6 +48,12 @@ on:
     branches:
       - main
       - master
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (x.y.z)'
+        required: true
+        type: string
 
 env:
   # JDK used by Gradle
@@ -83,27 +90,24 @@ jobs:
 
       - name: Extract version from merged branch
         id: extract_version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          # Get the merged branch name from the merge commit
           COMMIT_MSG=$(git log -1 --pretty=%B)
           echo "Commit message: ${COMMIT_MSG}"
 
-          # Extract branch name from merge commit message (e.g., "Merge branch '0.0.2_Dev'")
-          BRANCH_NAME=$(echo "${COMMIT_MSG}" | sed -n "s/.*Merge.*branch '\([^']*\)'.*/\1/p")
+          # Only a merged development branch 'x.y.z_Dev' starts a release, e.g.
+          #   "Merge branch '0.0.2_Dev'" or "Merge pull request #3 from Kampi/0.0.2_Dev".
+          # Other version-like numbers in commit messages (e.g. "AGP 8.9.3") are ignored.
+          VERSION=$(echo "${COMMIT_MSG}" | head -n 1 | grep -E '^Merge ' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+_Dev' | head -n 1 || true)
 
-          if [ -z "${BRANCH_NAME}" ]; then
-            # Try alternative merge message format
-            BRANCH_NAME=$(echo "${COMMIT_MSG}" | sed -n "s/.*Merge.*branch \"\([^\"]*\)\".*/\1/p")
-          fi
-
-          if [ -z "${BRANCH_NAME}" ]; then
-            # No merge commit found (or a pull request merge "... from Kampi/0.0.2_Dev"),
-            # try to get the version from the commit message directly
-            VERSION=$(echo "${COMMIT_MSG}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(_[A-Za-z0-9]+)?' | head -n 1 || true)
-          else
-            echo "Merged branch: ${BRANCH_NAME}"
-            # Extract version from branch name (format: X.Y.Z_Dev or X.Y.Z)
-            VERSION=$(echo "${BRANCH_NAME}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(_[A-Za-z0-9]+)?' | head -n 1 || true)
+          # Manual release: the version comes from the input
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION}"
+            if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Version '${VERSION}' must look like x.y.z"
+              exit 1
+            fi
           fi
 
           if [ -z "${VERSION}" ]; then

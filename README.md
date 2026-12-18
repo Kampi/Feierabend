@@ -65,7 +65,7 @@ You need Android Studio (Meerkat or newer), or JDK 17/21 with Android SDK 36.
 Releases are automated by [.github/workflows/app-release.yaml](.github/workflows/app-release.yaml):
 
 1. Develop on a branch named after the next version, e.g. `1.1.0_Dev`, and note changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) (`**Added:**`, `**Changed:**`, `**Fixed:**`, `**Removed:**`).
-2. Merge the branch into `main` with a pull request. The workflow then
+2. Merge the branch into `main` with a pull request (or start the workflow by hand with a version: *Actions → App / Release → Run workflow*). The workflow then
    - moves the changelog entries into a `[1.1.0]` section,
    - sets `versionName = "1.1.0"` and `versionCode = 10100` in `app/build.gradle.kts`,
    - writes the store release notes to `fastlane/metadata/android/*/changelogs/10100.txt`,
