@@ -12,15 +12,19 @@
 package de.kampi.feierabend.widget
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -29,21 +33,24 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.layout.Box
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.size
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import de.kampi.feierabend.Graph
 import de.kampi.feierabend.R
 import de.kampi.feierabend.data.ClockState
@@ -101,18 +108,21 @@ private fun WidgetContent(settings: WorkSettings, data: TimeData) {
     val left = WorkRules.minutesUntilTarget(day, calc)
     val konto = "Konto ${formatSigned(balance)}"
     // Two short lines next to the buttons, so the widget fits into one row of the home screen
+    // Each line holds about 25 characters next to the buttons on a 4-column widget
     val (line1, line2) = when (state) {
         ClockState.OFF ->
             if (day.grossMinutes > 0) "Feierabend ✓ ${formatHm(day.netWorkMinutes)} h" to konto
             else "Nicht eingestempelt" to konto
-        ClockState.WORKING -> "Seit ${openSince?.let(::formatTime) ?: "–"} · ${formatHm(day.netWorkMinutes)} h" to when (left) {
-            null -> konto
-            0 -> "Soll erreicht ✓ · $konto"
-            else -> "Feierabend ${formatTime(now + left * 60_000L)} · $konto"
-        }
+        ClockState.WORKING -> "${formatHm(day.netWorkMinutes)} h · $konto" to (
+            "Seit ${openSince?.let(::formatTime) ?: "–"} · " + when (left) {
+                null -> "läuft"
+                0 -> "Soll erreicht ✓"
+                else -> "bis ${formatTime(now + left * 60_000L)}"
+            }
+            )
         ClockState.ON_BREAK -> (
             "Pause " + (activeBreak?.end?.let { "bis ${formatTime(it)}" } ?: "seit ${activeBreak?.start?.let(::formatTime)}")
-            ) to "${formatHm(day.netWorkMinutes)} / ${formatHm(day.targetMinutes)} h · $konto"
+            ) to "${formatHm(day.netWorkMinutes)} h · $konto"
     }
 
     GlanceTheme {
@@ -135,36 +145,67 @@ private fun WidgetContent(settings: WorkSettings, data: TimeData) {
                     maxLines = 1,
                 )
             }
-            CircleIconButton(
-                imageProvider = ImageProvider(R.drawable.ic_widget_clock_in),
-                contentDescription = "Kommen",
+            Spacer(GlanceModifier.width(8.dp))
+            WidgetButton(
+                icon = R.drawable.ic_widget_clock_in,
+                description = "Kommen",
                 onClick = actionRunCallback<ClockInAction>(),
                 enabled = state == ClockState.OFF,
-                backgroundColor = GlanceTheme.colors.primary,
-                contentColor = GlanceTheme.colors.onPrimary,
+                background = clockInGreen,
+                content = onStrongColor,
             )
-            Spacer(GlanceModifier.width(6.dp))
-            CircleIconButton(
-                imageProvider = ImageProvider(
-                    if (state == ClockState.ON_BREAK) R.drawable.ic_widget_resume else R.drawable.ic_widget_break,
-                ),
-                contentDescription = if (state == ClockState.ON_BREAK) "Weiter" else "Pause",
+            Spacer(GlanceModifier.width(4.dp))
+            WidgetButton(
+                icon = if (state == ClockState.ON_BREAK) R.drawable.ic_widget_resume else R.drawable.ic_widget_break,
+                description = if (state == ClockState.ON_BREAK) "Weiter" else "Pause",
                 onClick = actionRunCallback<BreakAction>(),
                 enabled = state != ClockState.OFF,
-                backgroundColor = GlanceTheme.colors.secondaryContainer,
-                contentColor = GlanceTheme.colors.onSecondaryContainer,
+                background = GlanceTheme.colors.secondaryContainer,
+                content = GlanceTheme.colors.onSecondaryContainer,
             )
-            Spacer(GlanceModifier.width(6.dp))
-            CircleIconButton(
-                imageProvider = ImageProvider(R.drawable.ic_widget_clock_out),
-                contentDescription = "Gehen",
+            Spacer(GlanceModifier.width(4.dp))
+            WidgetButton(
+                icon = R.drawable.ic_widget_clock_out,
+                description = "Gehen",
                 // Opens the app's clock-out dialog, where a break can still be entered
                 onClick = actionStartActivity<MainActivity>(actionParametersOf(clockOutKey to true)),
                 enabled = state != ClockState.OFF,
-                backgroundColor = GlanceTheme.colors.tertiaryContainer,
-                contentColor = GlanceTheme.colors.onTertiaryContainer,
+                background = clockOutRed,
+                content = onStrongColor,
             )
         }
+    }
+}
+
+// Kommen green and Gehen red, so the two are easy to tell apart at a glance
+private val clockInGreen = ColorProvider(day = Color(0xFF2E7D32), night = Color(0xFF66BB6A))
+private val clockOutRed = ColorProvider(day = Color(0xFFC62828), night = Color(0xFFEF5350))
+private val onStrongColor = ColorProvider(day = Color.White, night = Color(0xFF10141A))
+
+/**
+ * Round icon button. Glance's CircleIconButton is 52 dp wide and keeps its colour when disabled;
+ * this one is smaller, so the texts fit, and turns grey when it cannot be used.
+ */
+@Composable
+private fun WidgetButton(
+    icon: Int,
+    description: String,
+    onClick: Action,
+    enabled: Boolean,
+    background: ColorProvider,
+    content: ColorProvider,
+) {
+    var modifier = GlanceModifier.size(40.dp)
+        .cornerRadius(20.dp)
+        .background(if (enabled) background else GlanceTheme.colors.surfaceVariant)
+    if (enabled) modifier = modifier.clickable(onClick)
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Image(
+            provider = ImageProvider(icon),
+            contentDescription = description,
+            modifier = GlanceModifier.size(20.dp),
+            colorFilter = ColorFilter.tint(if (enabled) content else GlanceTheme.colors.outline),
+        )
     }
 }
 
